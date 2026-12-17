@@ -161,19 +161,10 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
                             <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="14">
-                                <StackPanel Spacing="4">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0" Text="Mirrly" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <HyperlinkButton Grid.Column="1" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
-                                    </Grid>
-                                    <TextBlock Text="Клиент зеркалирования экрана Android с управлением соединением и диагностикой." Style="{StaticResource MirrlyTextSmallStyle}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Grid.Column="1" Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="14">
                                 <StackPanel Spacing="4">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Grid.Column="0" Text="Mirrly TG Proxy (Android)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
@@ -183,23 +174,56 @@
                                 </StackPanel>
                             </Border>
 
+                            <Border Grid.Column="1" Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="MirrlyGram (Android)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <HyperlinkButton Grid.Column="1" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot/MirrlyGram" Padding="0" />
+                                    </Grid>
+                                    <TextBlock Text="Открытый клиент Telegram со встроенным ядром mirrlyengine, заметками и Яндекс Картами." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
+                            </Border>
+
                             <Border Grid.Column="0" Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="14">
                                 <StackPanel Spacing="4">
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0" Text="Mirrly Companion" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <HyperlinkButton Grid.Column="1" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
+                                        <TextBlock Grid.Column="0" Text="MirrlyBench" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <HyperlinkButton Grid.Column="1" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot/MirrlyBench" Padding="0" />
                                     </Grid>
-                                    <TextBlock Text="Android-компаньон для Mirrly Desktop: сопряжение по сети и управление сессией." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <TextBlock Text="Кроссплатформенный стенд тестирования и A/B-сравнения mirrlyengine для Android и ПК." Style="{StaticResource MirrlyTextSmallStyle}" />
                                 </StackPanel>
                             </Border>
 
                             <Border Grid.Column="1" Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="14">
                                 <StackPanel Spacing="4">
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0" Text="Автор: joycecurcirt539-dot" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <HyperlinkButton Grid.Column="1" Content="Telegram" NavigateUri="https://t.me/WhyOKyHb" Padding="0" />
+                                        <TextBlock Grid.Column="0" Text="Mirrly" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <HyperlinkButton Grid.Column="1" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot/Mirrly" Padding="0" />
                                     </Grid>
-                                    <TextBlock Text="Zapret Mirrly GUI v2.0.1 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <TextBlock Text="Клиент зеркалирования экрана Android для Windows (USB / Wi-Fi QR) на базе scrcpy." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="0" Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="MirrlyDev (Сайт)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <HyperlinkButton Grid.Column="1" Content="Сайт" NavigateUri="https://joycecurcirt539-dot.github.io/Mirrly-TG-Proxy-Web/" Padding="0" />
+                                    </Grid>
+                                    <TextBlock Text="Единый официальный портал всех проектов, релизов и документации экосистемы MirrlyDev." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="Автор: joycecurcirt539-dot" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                            <HyperlinkButton Content="Telegram" NavigateUri="https://t.me/WhyOKyHb" Padding="0" />
+                                            <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="Zapret Mirrly GUI v2.0.2 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -209,7 +233,7 @@
 
             <!-- Compact Footer -->
             <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="14,10">
-                <TextBlock Text="Zapret Mirrly GUI v2.0.1  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
+                <TextBlock Text="Zapret Mirrly GUI v2.0.2  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
             </Border>
         </Grid>
     </ScrollViewer>

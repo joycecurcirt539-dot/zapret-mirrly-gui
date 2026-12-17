@@ -15,7 +15,7 @@
 [![Zapret Engine](https://img.shields.io/badge/zapret2-Flowseal_v2.0.0-1E293B?logo=github&logoColor=F5A623)](https://github.com/Flowseal/zapret-discord-youtube)
 [![mirrlyengine](https://img.shields.io/badge/Proxy-Mirrlyengine_V6_(Rust)-1E293B?logo=rust&logoColor=DEA584)](https://github.com/joycecurcirt539-dot/mirrlyengine)
 <br/>
-[![Version](https://img.shields.io/badge/Релиз-v2.0.1-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
+[![Version](https://img.shields.io/badge/Релиз-v2.0.2-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
 [![Language](https://img.shields.io/badge/Язык-RU_%7C_EN-1E293B?logo=translate&logoColor=26A5E4)](Services/LocalizationService.cs)
 [![Genesis](https://img.shields.io/badge/Генезис-20.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/joycecurcirt539-dot/zapret-mirrly-gui/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
@@ -344,6 +344,7 @@ flowchart TD
 | **`MirrlyGram`** | Android 6.0+ | Открытый форк Telegram (`13.2.2`) со встроенным `libmirrlyengine.so`, заметками и Яндекс Картами | [MirrlyGram](https://github.com/joycecurcirt539-dot/MirrlyGram) |
 | **`MirrlyBench`** | Windows, Linux, Android | Изолированный кроссплатформенный стенд тестирования, профилирования и сравнения `mirrlyengine` | [MirrlyBench](https://github.com/joycecurcirt539-dot/MirrlyBench) |
 | **`Mirrly`** | Windows 10 / 11 `x64` | Портативная `WinUI`-оболочка для `scrcpy` и `adb` (USB / Wi-Fi QR pairing) | [Mirrly](https://github.com/joycecurcirt539-dot/Mirrly) |
+| **`MirrlyDev (Сайт)`** | Web | Единый официальный сайт проектов, релизов и документации экосистемы MirrlyDev | [Сайт](https://joycecurcirt539-dot.github.io/Mirrly-TG-Proxy-Web/) / [GitHub](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy-Web) |
 
 ---
 
@@ -381,7 +382,7 @@ ZapretMirrlyGUI/
 
 ```powershell
 # 1. Клонирование точного релизного тега
-git clone --branch v2.0.1 --depth 1 https://github.com/joycecurcirt539-dot/zapret-mirrly-gui.git
+git clone --branch v2.0.2 --depth 1 https://github.com/joycecurcirt539-dot/zapret-mirrly-gui.git
 cd zapret-mirrly-gui
 $sha = (git rev-parse HEAD).Trim()
 
@@ -453,6 +454,7 @@ dotnet publish ZapretMirrlyGUI.csproj `
 | **`v1.1.8–1.2.0`** | Ранний прокси и GameFilter | Интеграция прокси-подсистемы и пользовательских портов GameFilter на базе ранних сборок Flowseal. |
 | **`v2.0.0`** (17.12.2026) | `zapret2` + `Mirrlyengine V6` | Переход на Flowseal `zapret2` (`winws2.exe`, Lua), замена прокси на нативный `mirrlyengine.dll` (Rust), 16 проверок диагностики, редизайн UI/трея, `RU / EN`, усиление безопасности и детерминированная сборка. |
 | **`v2.0.1`** (17.12.2026) | Стабилизация и `tg://` фикс | 5-ступенчатый резолвер `TelegramLinkLauncher` (исправлена ошибка «Приложение не найдено»), обновление галереи скриншотов, коллажа и системных требований. |
+| **`v2.0.2`** (17.12.2026) | Экосистема MirrlyDev | Актуализирована страница «О проекте и поддержка» (`Mirrly TG Proxy`, `MirrlyGram`, `MirrlyBench`, `Mirrly`, портал `MirrlyDev`), удалены устаревшие карточки и обновлены ссылки репозиториев. |
 
 ---
 

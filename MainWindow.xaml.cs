@@ -555,7 +555,7 @@ public sealed partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(changelog))
         {
             changelog = LocalizationService.T(
-                @"### Zapret Mirrly GUI v2.0.1
+                @"### Zapret Mirrly GUI v2.0.2
 
 • **Ядро zapret2 (Flowseal v2.0.0)**:
   - Переход на winws2.exe и Lua-стратегии, включая пресеты ALT14 и FAKE TLS AUTO ALT4.
@@ -568,8 +568,9 @@ public sealed partial class MainWindow : Window
   - Исправлено быстрое подключение в Telegram (`tg://`): прямой запуск активного клиента и резервный поиск через реестр, стандартные пути и `https://t.me`.
 
 • **Интерфейс и стабильность**:
-  - Единая система тем (Тёмная, Чёрный графит, Светлая), обновленный виджет трея, выбор языка `RU / EN` и компактная компоновка без лишних вкладок.",
-                @"### Zapret Mirrly GUI v2.0.1
+  - Единая система тем (Тёмная, Чёрный графит, Светлая), обновленный виджет трея, выбор языка `RU / EN` и компактная компоновка без лишних вкладок.
+  - Актуализирован раздел экосистемы MirrlyDev на вкладке «Поддержать» (`Mirrly TG Proxy`, `MirrlyGram`, `MirrlyBench`, `Mirrly`, сайт MirrlyDev).",
+                @"### Zapret Mirrly GUI v2.0.2
 
 • **zapret2 Core (Flowseal v2.0.0)**:
   - Switched to winws2.exe and Lua desync strategies, including ALT14 and FAKE TLS AUTO ALT4 presets.
@@ -582,7 +583,7 @@ public sealed partial class MainWindow : Window
   - Fixed one-click Telegram connection (`tg://`): direct handoff to running clients with registry, install-path, and `https://t.me` fallbacks.
 
 • **Interface & Localization**:
-  - Unified Dark / Pitch Graphite / Light theme system, redesigned tray widget, and RU / EN localization.");
+  - Unified Dark / Pitch Graphite / Light theme system, redesigned tray widget, RU / EN localization, and updated MirrlyDev ecosystem links.");
         }
 
         ShowVersionModal(
