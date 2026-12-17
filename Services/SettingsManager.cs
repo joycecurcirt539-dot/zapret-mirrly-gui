@@ -81,6 +81,12 @@ public class AppSettings
     public string AppTheme { get; set; } = "Dark"; // Dark, Light, Amoled (Standard treated as Dark)
     public string AppLanguage { get; set; } = "auto"; // auto | ru | en
 
+    // Global HotKeys
+    public bool HotKeysEnabled { get; set; } = true;
+    public string HotKeyToggleDpi { get; set; } = "Ctrl+Alt+Z";
+    public string HotKeyToggleTg { get; set; } = "Ctrl+Alt+X";
+    public string HotKeyToggleAll { get; set; } = "Ctrl+Alt+C";
+
     // Version tracking
     public string LastSeenVersion { get; set; } = "";
 }

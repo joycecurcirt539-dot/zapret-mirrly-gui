@@ -37,7 +37,7 @@ public class GuiUpdateResult
 
 public static class AppUpdateService
 {
-    public const string CurrentGuiVersion = "2.0.2";
+    public const string CurrentGuiVersion = "2.1.0";
     private const string ReleasesUrl = "https://api.github.com/repos/joycecurcirt539-dot/zapret-mirrly-gui/releases";
 
     public static GuiUpdateResult? LastCheckResult { get; set; }

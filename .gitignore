@@ -56,3 +56,10 @@ screenshot/
 docs/screenshots_raw/
 iconmirrlyzapret.png
 
+# Installer build outputs & temporary payload
+Installer/bin/
+Installer/obj/
+Installer/payload.zip
+Installer/payload_staging/
+
+

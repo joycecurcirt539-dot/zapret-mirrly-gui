@@ -44,30 +44,41 @@ jobs:
             exit 1
           }
 
-          if (-not (Test-Path 'global.json') -or -not (Test-Path 'packages.lock.json')) {
-            Write-Error "Missing global.json or packages.lock.json required for reproducible builds."
-            exit 1
+          foreach ($req in @('global.json', 'packages.lock.json', 'Installer\packages.lock.json')) {
+            if (-not (Test-Path $req)) {
+              Write-Error "Missing required reproducible build file: $req"
+              exit 1
+            }
           }
 
-          [xml]$proj = Get-Content 'ZapretMirrlyGUI.csproj'
-          $projVer = ($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
           $tagName = "${{ github.ref_name }}"
           $tagBase = ($tagName -replace '^v', '').Split('-')[0]
 
-          if ($projVer -ne $tagBase) {
-            Write-Error "Version mismatch: ZapretMirrlyGUI.csproj <Version>='$projVer' vs tag '$tagName' (base '$tagBase')"
+          [xml]$appProj = Get-Content 'ZapretMirrlyGUI.csproj'
+          $appVer = ($appProj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+          if ($appVer -ne $tagBase) {
+            Write-Error "Version mismatch: ZapretMirrlyGUI.csproj <Version>='$appVer' vs tag '$tagName'"
             exit 1
           }
 
-          Write-Output "Verified clean tagged commit $headSha for tag $tagName (Version=$projVer)"
+          [xml]$setupProj = Get-Content 'Installer\ZapretMirrlyGUI.Setup.csproj'
+          $setupVer = ($setupProj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+          if ($setupVer -ne $tagBase) {
+            Write-Error "Version mismatch: Installer\ZapretMirrlyGUI.Setup.csproj <Version>='$setupVer' vs tag '$tagName'"
+            exit 1
+          }
+
+          Write-Output "Verified clean tagged commit $headSha for tag $tagName (Version=$tagBase)"
 
       - name: Setup pinned .NET SDK from global.json
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
-      - name: Run two independent deterministic builds and prove SHA-256 identity
+      - name: Run two independent deterministic builds (Setup + Portable) and prove SHA-256 identity
         run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
           $sdkVer = (& dotnet --version).Trim()
           Write-Output "Active .NET SDK: $sdkVer"
 
@@ -79,19 +90,45 @@ jobs:
           foreach ($d in @($dirA, $dirB)) {
             if (Test-Path $d) { Remove-Item -Recurse -Force $d }
             New-Item -ItemType Directory -Force -Path $d | Out-Null
-            robocopy "$srcRoot" "$d" /E /XD .git bin obj release zapret /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+            robocopy "$srcRoot" "$d" /E /XD .git bin obj release zapret Installer\bin Installer\obj /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
             if ($LASTEXITCODE -ge 8) {
               throw "robocopy failed with exit code $LASTEXITCODE"
             }
           }
 
-          function Invoke-DeterministicPublish([string]$BuildDir, [string]$OutSubDir) {
+          function Write-DeterministicZip([string]$SourceDir, [string]$OutZipPath) {
+            if (Test-Path $OutZipPath) { Remove-Item $OutZipPath -Force }
+            $normRoot = (Resolve-Path $SourceDir).Path.TrimEnd('\')
+            $fixedTime = [DateTimeOffset]::new(2020, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+            $fs = [System.IO.File]::Open($OutZipPath, [System.IO.FileMode]::Create)
+            try {
+              $zip = [System.IO.Compression.ZipArchive]::new($fs, [System.IO.Compression.ZipArchiveMode]::Create, $false)
+              try {
+                Get-ChildItem -Path $normRoot -Recurse -File | Sort-Object FullName | ForEach-Object {
+                  $rel = $_.FullName.Substring($normRoot.Length + 1).Replace('\', '/')
+                  $entry = $zip.CreateEntry($rel, [System.IO.Compression.CompressionLevel]::Optimal)
+                  $entry.LastWriteTime = $fixedTime
+                  $es = $entry.Open()
+                  $inStream = [System.IO.File]::OpenRead($_.FullName)
+                  try { $inStream.CopyTo($es) } finally { $inStream.Dispose(); $es.Dispose() }
+                }
+              } finally { $zip.Dispose() }
+            } finally { $fs.Dispose() }
+          }
+
+          function Invoke-DualDeterministicBuild([string]$BuildDir) {
             Push-Location $BuildDir
             try {
+              # Restore once against locked packages.lock.json (PublishSingleFile=true graph)
+              & dotnet restore ZapretMirrlyGUI.csproj -r win-x64 -p:RestoreLockedMode=true -p:NuGetAudit=false
+              if ($LASTEXITCODE -ne 0) { throw "App locked restore failed in $BuildDir" }
+
+              # 1. Portable single-file EXE
               & dotnet publish ZapretMirrlyGUI.csproj `
                 -c Release `
                 -r win-x64 `
                 --self-contained true `
+                --no-restore `
                 -m:1 `
                 -p:PublishSingleFile=true `
                 -p:IncludeNativeLibrariesForSelfExtract=true `
@@ -99,68 +136,117 @@ jobs:
                 -p:ContinuousIntegrationBuild=true `
                 -p:Deterministic=true `
                 -p:DeterministicSourcePaths=true `
+                -p:SourceRevisionId=${{ github.sha }} `
+                -p:NuGetAudit=false `
+                -o out_portable
+              if ($LASTEXITCODE -ne 0) { throw "Portable publish failed in $BuildDir" }
+
+              # 2. Unpacked app -> deterministic payload.zip -> Stylized Setup EXE
+              & dotnet publish ZapretMirrlyGUI.csproj `
+                -c Release `
+                -r win-x64 `
+                --self-contained true `
+                --no-restore `
+                -m:1 `
+                -p:PublishSingleFile=false `
+                -p:SkipZipZapret=true `
+                -p:ContinuousIntegrationBuild=true `
+                -p:Deterministic=true `
+                -p:DeterministicSourcePaths=true `
+                -p:SourceRevisionId=${{ github.sha }} `
+                -p:NuGetAudit=false `
+                -o out_unpacked
+              if ($LASTEXITCODE -ne 0) { throw "Unpacked publish failed in $BuildDir" }
+
+              Write-DeterministicZip (Join-Path $BuildDir 'out_unpacked') (Join-Path $BuildDir 'Installer\payload.zip')
+
+              & dotnet publish Installer\ZapretMirrlyGUI.Setup.csproj `
+                -c Release `
+                -m:1 `
+                -p:RequirePayload=true `
+                -p:ContinuousIntegrationBuild=true `
+                -p:Deterministic=true `
+                -p:DeterministicSourcePaths=true `
                 -p:RestoreLockedMode=true `
                 -p:SourceRevisionId=${{ github.sha }} `
                 -p:NuGetAudit=false `
-                -o $OutSubDir
-              if ($LASTEXITCODE -ne 0) {
-                throw "dotnet publish failed in $BuildDir with exit code $LASTEXITCODE"
-              }
+                -o out_setup
+              if ($LASTEXITCODE -ne 0) { throw "Setup publish failed in $BuildDir" }
             } finally {
               Pop-Location
             }
           }
 
-          Invoke-DeterministicPublish $dirA 'out'
+          Invoke-DualDeterministicBuild $dirA
           Start-Sleep -Seconds 2
-          Invoke-DeterministicPublish $dirB 'out'
+          Invoke-DualDeterministicBuild $dirB
 
-          $exeA = Join-Path $dirA 'out\ZapretMirrlyGUI.exe'
-          $exeB = Join-Path $dirB 'out\ZapretMirrlyGUI.exe'
-          $hashA = (Get-FileHash -Algorithm SHA256 $exeA).Hash.ToLowerInvariant()
-          $hashB = (Get-FileHash -Algorithm SHA256 $exeB).Hash.ToLowerInvariant()
+          $portA = Join-Path $dirA 'out_portable\ZapretMirrlyGUI.exe'
+          $portB = Join-Path $dirB 'out_portable\ZapretMirrlyGUI.exe'
+          $setupA = Join-Path $dirA 'out_setup\ZapretMirrlyGUI-Setup.exe'
+          $setupB = Join-Path $dirB 'out_setup\ZapretMirrlyGUI-Setup.exe'
 
-          Write-Output "Build A Length=$((Get-Item $exeA).Length) SHA256=$hashA"
-          Write-Output "Build B Length=$((Get-Item $exeB).Length) SHA256=$hashB"
+          $hpA = (Get-FileHash -Algorithm SHA256 $portA).Hash.ToLowerInvariant()
+          $hpB = (Get-FileHash -Algorithm SHA256 $portB).Hash.ToLowerInvariant()
+          $hsA = (Get-FileHash -Algorithm SHA256 $setupA).Hash.ToLowerInvariant()
+          $hsB = (Get-FileHash -Algorithm SHA256 $setupB).Hash.ToLowerInvariant()
 
-          if ($hashA -ne $hashB) {
-            Write-Error "Determinism check failed: SHA256_A ($hashA) != SHA256_B ($hashB)"
+          Write-Output "Portable Build A: Length=$((Get-Item $portA).Length) SHA256=$hpA"
+          Write-Output "Portable Build B: Length=$((Get-Item $portB).Length) SHA256=$hpB"
+          Write-Output "Setup Build A:    Length=$((Get-Item $setupA).Length) SHA256=$hsA"
+          Write-Output "Setup Build B:    Length=$((Get-Item $setupB).Length) SHA256=$hsB"
+
+          if ($hpA -ne $hpB) {
+            Write-Error "Portable determinism check failed: $hpA != $hpB"
+            exit 1
+          }
+          if ($hsA -ne $hsB) {
+            Write-Error "Setup determinism check failed: $hsA != $hsB"
             exit 1
           }
 
-          Write-Output "Verified bit-for-bit reproducible SHA-256 across both clean builds: $hashA"
+          Write-Output "Verified bit-for-bit reproducible SHA-256 for BOTH Setup ($hsA) and Portable ($hpA)"
           New-Item -ItemType Directory -Force -Path 'release' | Out-Null
-          Copy-Item $exeA 'release\ZapretMirrlyGUI.exe' -Force
+          Copy-Item $setupA 'release\ZapretMirrlyGUI-Setup.exe' -Force
+          Copy-Item $portA 'release\ZapretMirrlyGUI-Portable.exe' -Force
 
       - name: Verify embedded commit SHA, manifest, and generate SHA256SUMS
         run: |
-          $exe = Join-Path $PWD 'release\ZapretMirrlyGUI.exe'
-          if (-not (Test-Path $exe)) {
-            Write-Error "Release EXE not found: $exe"
-            exit 1
+          $setupExe = Join-Path $PWD 'release\ZapretMirrlyGUI-Setup.exe'
+          $portExe = Join-Path $PWD 'release\ZapretMirrlyGUI-Portable.exe'
+
+          foreach ($f in @($setupExe, $portExe)) {
+            if (-not (Test-Path $f)) {
+              Write-Error "Release EXE not found: $f"
+              exit 1
+            }
+            $fvi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($f)
+            Write-Output "$(Split-Path $f -Leaf) ProductVersion: $($fvi.ProductVersion)"
+            if ($fvi.ProductVersion -notmatch "${{ github.sha }}") {
+              Write-Error "$f ProductVersion '$($fvi.ProductVersion)' does not embed ${{ github.sha }}"
+              exit 1
+            }
+            $exeText = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($f))
+            if (-not $exeText.Contains('requireAdministrator')) {
+              Write-Error "$f is missing requireAdministrator manifest"
+              exit 1
+            }
           }
 
-          $fvi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-          Write-Output "Embedded ProductVersion: $($fvi.ProductVersion)"
-          if ($fvi.ProductVersion -notmatch "${{ github.sha }}") {
-            Write-Error "ProductVersion '$($fvi.ProductVersion)' does not embed tagged commit ${{ github.sha }}"
-            exit 1
-          }
-
-          $exeText = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe))
-          if (-not $exeText.Contains('requireAdministrator')) {
-            Write-Error "Release EXE is missing requireAdministrator manifest"
-            exit 1
-          }
-
-          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
-          "$hash  ZapretMirrlyGUI.exe" | Set-Content -Path 'release\SHA256SUMS.txt' -Encoding ascii
+          $hs = (Get-FileHash -Algorithm SHA256 $setupExe).Hash.ToLowerInvariant()
+          $hp = (Get-FileHash -Algorithm SHA256 $portExe).Hash.ToLowerInvariant()
+          @(
+            "$hs  ZapretMirrlyGUI-Setup.exe",
+            "$hp  ZapretMirrlyGUI-Portable.exe"
+          ) | Set-Content -Path 'release\SHA256SUMS.txt' -Encoding ascii
           Get-Content 'release\SHA256SUMS.txt'
 
       - name: Generate build provenance attestation
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: release/ZapretMirrlyGUI.exe
+          subject-path: |
+            release/ZapretMirrlyGUI-Setup.exe
+            release/ZapretMirrlyGUI-Portable.exe
 
       - name: Upload release artifacts to GitHub Release
         env:
@@ -169,7 +255,7 @@ jobs:
           $tag = "${{ github.ref_name }}"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag release/ZapretMirrlyGUI.exe release/SHA256SUMS.txt --clobber
+            gh release upload $tag release/ZapretMirrlyGUI-Setup.exe release/ZapretMirrlyGUI-Portable.exe release/SHA256SUMS.txt --clobber
           } else {
-            gh release create $tag release/ZapretMirrlyGUI.exe release/SHA256SUMS.txt --title "Zapret Mirrly GUI $tag" --generate-notes
+            gh release create $tag release/ZapretMirrlyGUI-Setup.exe release/ZapretMirrlyGUI-Portable.exe release/SHA256SUMS.txt --title "Zapret Mirrly GUI $tag" --generate-notes
           }

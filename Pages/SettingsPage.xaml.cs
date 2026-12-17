@@ -6,9 +6,13 @@ using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.System;
+using Windows.UI.Core;
 using ZapretMirrlyGUI.Services;
 
 namespace ZapretMirrlyGUI.Pages;
@@ -19,6 +23,10 @@ public sealed partial class SettingsPage : Page
     private string _savedTrayBackdropType = "Acrylic";
     private string _savedAppTheme = "Dark";
     private string _savedAppLanguage = "auto";
+    private string _draftHotKeyDpi = HotKeyService.DefaultDpiShortcut;
+    private string _draftHotKeyTg = HotKeyService.DefaultTgShortcut;
+    private string _draftHotKeyAll = HotKeyService.DefaultAllShortcut;
+    private string? _recordingHotKeySlot = null;
     private bool _isLoading = false;
     private bool _isFirstLoad = true;
     private string? _downloadedHostsContent = null;
@@ -40,7 +48,14 @@ public sealed partial class SettingsPage : Page
         LoadAllSettingsFromDisk();
         LocalizationService.ApplyToTree(this);
         RefreshLocalizedDynamicLabels();
+        PreviewKeyDown += SettingsPage_PreviewKeyDown;
         Loaded += SettingsPage_Loaded;
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        CancelHotKeyRecording();
     }
 
     private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
@@ -187,6 +202,12 @@ public sealed partial class SettingsPage : Page
                     break;
                 }
             }
+
+            HotKeysEnabledToggle.IsOn = SettingsManager.Instance.HotKeysEnabled;
+            _draftHotKeyDpi = SettingsManager.Instance.HotKeyToggleDpi ?? "";
+            _draftHotKeyTg = SettingsManager.Instance.HotKeyToggleTg ?? "";
+            _draftHotKeyAll = SettingsManager.Instance.HotKeyToggleAll ?? "";
+            RefreshHotKeysUiState();
         }
         finally
         {
@@ -202,6 +223,7 @@ public sealed partial class SettingsPage : Page
         {
             RefreshLocalIpsetAndHostsLabels();
             UpdateServiceStatusInSettings();
+            RefreshHotKeysUiState();
             if (GuiUpdateStatusText != null)
             {
                 GuiUpdateStatusText.Text = LocalizationService.T(
@@ -749,25 +771,46 @@ public sealed partial class SettingsPage : Page
             SettingsManager.Instance.AppTheme = appTheme;
             SettingsManager.Instance.AppLanguage = appLanguage;
 
+            CancelHotKeyRecording();
+            SettingsManager.Instance.HotKeysEnabled = HotKeysEnabledToggle.IsOn;
+            SettingsManager.Instance.HotKeyToggleDpi = _draftHotKeyDpi;
+            SettingsManager.Instance.HotKeyToggleTg = _draftHotKeyTg;
+            SettingsManager.Instance.HotKeyToggleAll = _draftHotKeyAll;
+
             _savedAppBackdropType = appBackdrop;
             _savedTrayBackdropType = trayBackdrop;
             _savedAppTheme = appTheme;
             _savedAppLanguage = appLanguage;
 
+            HotKeyRegistrationResult? hkResult = null;
             LocalizationService.SetLanguage(appLanguage, notify: false);
             if (App.Current is App myApp && myApp.MainWindowInstance != null)
             {
                 myApp.MainWindowInstance.ApplyThemeSettings();
                 myApp.MainWindowInstance.ApplyLanguageSettings();
+                hkResult = myApp.MainWindowInstance.ApplyHotKeySettings();
             }
             RefreshLocalizedDynamicLabels();
 
             SettingsManager.Save();
-            AnimationHelper.ShowInlineBannerAsync(
-                SettingsInlineBanner,
-                SettingsInlineLabel,
-                LocalizationService.T("Настройки применены и сохранены", "Settings applied and saved"),
-                isError: false);
+            if (hkResult != null && hkResult.Conflicts.Count > 0)
+            {
+                AnimationHelper.ShowInlineBannerAsync(
+                    SettingsInlineBanner,
+                    SettingsInlineLabel,
+                    LocalizationService.T(
+                        $"Сохранено, но занято в Windows: {string.Join(", ", hkResult.Conflicts)}",
+                        $"Saved, but already used in Windows: {string.Join(", ", hkResult.Conflicts)}"),
+                    isError: true);
+            }
+            else
+            {
+                AnimationHelper.ShowInlineBannerAsync(
+                    SettingsInlineBanner,
+                    SettingsInlineLabel,
+                    LocalizationService.T("Настройки применены и сохранены", "Settings applied and saved"),
+                    isError: false);
+            }
         }
         catch (Exception ex)
         {
@@ -781,6 +824,7 @@ public sealed partial class SettingsPage : Page
 
     private void CancelSettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        CancelHotKeyRecording();
         SettingsManager.Load();
         SettingsManager.Instance.AppTheme = _savedAppTheme;
         SettingsManager.Instance.AppBackdropType = _savedAppBackdropType;
@@ -792,6 +836,7 @@ public sealed partial class SettingsPage : Page
         {
             myApp.MainWindowInstance.ApplyThemeSettings();
             myApp.MainWindowInstance.ApplyLanguageSettings();
+            _ = myApp.MainWindowInstance.ApplyHotKeySettings();
         }
 
         LoadAllSettingsFromDisk();
@@ -1110,5 +1155,188 @@ public sealed partial class SettingsPage : Page
     {
         ZapretService.RemoveService();
         UpdateServiceStatusInSettings();
+    }
+
+    // ── Global HotKeys Recording & Validation ──────────────────────────────
+
+    private void HotKeysEnabledToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading) return;
+        CancelHotKeyRecording();
+        RefreshHotKeysUiState();
+    }
+
+    private void HotKeyCaptureButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string slot) return;
+
+        if (_recordingHotKeySlot == slot)
+        {
+            CancelHotKeyRecording();
+            return;
+        }
+
+        _recordingHotKeySlot = slot;
+        HotKeyService.SuspendHotKeys();
+        RefreshHotKeysUiState();
+        HotKeysStatusHintText.Text = LocalizationService.T(
+            "Нажмите новое сочетание клавиш (Esc — отмена, Backspace — очистить).",
+            "Press a new key combination (Esc to cancel, Backspace to clear).");
+        HotKeysStatusHintText.Foreground = ThemeTokens.GetBrush("BrandAccentBrush");
+    }
+
+    private void HotKeyClearButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string slot) return;
+        CancelHotKeyRecording();
+        SetDraftHotKeySlot(slot, "");
+        RefreshHotKeysUiState();
+    }
+
+    private void ResetHotKeysButton_Click(object sender, RoutedEventArgs e)
+    {
+        CancelHotKeyRecording();
+        HotKeysEnabledToggle.IsOn = true;
+        _draftHotKeyDpi = HotKeyService.DefaultDpiShortcut;
+        _draftHotKeyTg = HotKeyService.DefaultTgShortcut;
+        _draftHotKeyAll = HotKeyService.DefaultAllShortcut;
+        RefreshHotKeysUiState();
+        HotKeysStatusHintText.Text = LocalizationService.T(
+            "Восстановлены стандартные сочетания. Нажмите «Применить» для сохранения.",
+            "Default shortcuts restored. Click \"Apply\" to save.");
+        HotKeysStatusHintText.Foreground = ThemeTokens.GetBrush("StatusSuccessBrush");
+    }
+
+    private void SettingsPage_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_recordingHotKeySlot == null)
+            return;
+
+        e.Handled = true;
+        var key = e.Key;
+
+        if (key == VirtualKey.Escape)
+        {
+            CancelHotKeyRecording();
+            return;
+        }
+
+        if (key == VirtualKey.Back)
+        {
+            SetDraftHotKeySlot(_recordingHotKeySlot, "");
+            CancelHotKeyRecording();
+            return;
+        }
+
+        bool ctrl = (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control) & CoreVirtualKeyStates.Down) != 0;
+        bool alt = (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu) & CoreVirtualKeyStates.Down) != 0;
+        bool shift = (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift) & CoreVirtualKeyStates.Down) != 0;
+        bool win = (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.LeftWindows) & CoreVirtualKeyStates.Down) != 0 ||
+                   (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.RightWindows) & CoreVirtualKeyStates.Down) != 0;
+
+        if (!HotKeyService.TryFormatFromVirtualKey(ctrl, alt, shift, win, key, out string formatted))
+        {
+            if (HotKeysStatusHintText != null &&
+                key != VirtualKey.Control && key != VirtualKey.LeftControl && key != VirtualKey.RightControl &&
+                key != VirtualKey.Menu && key != VirtualKey.LeftMenu && key != VirtualKey.RightMenu &&
+                key != VirtualKey.Shift && key != VirtualKey.LeftShift && key != VirtualKey.RightShift &&
+                key != VirtualKey.LeftWindows && key != VirtualKey.RightWindows)
+            {
+                HotKeysStatusHintText.Text = LocalizationService.T(
+                    "Добавьте модификатор (Ctrl, Alt, Shift или Win) или выберите клавишу F1-F24.",
+                    "Include a modifier (Ctrl, Alt, Shift, or Win) or choose an F1-F24 key.");
+                HotKeysStatusHintText.Foreground = ThemeTokens.GetBrush("StatusWarningBrush");
+            }
+            return;
+        }
+
+        if (IsDuplicateHotKeyInOtherSlot(_recordingHotKeySlot, formatted))
+        {
+            HotKeysStatusHintText.Text = LocalizationService.T(
+                $"Сочетание {formatted} уже назначено на другое действие.",
+                $"Shortcut {formatted} is already assigned to another action.");
+            HotKeysStatusHintText.Foreground = ThemeTokens.GetBrush("StatusWarningBrush");
+            return;
+        }
+
+        SetDraftHotKeySlot(_recordingHotKeySlot, formatted);
+        CancelHotKeyRecording();
+    }
+
+    private void CancelHotKeyRecording()
+    {
+        if (_recordingHotKeySlot != null)
+        {
+            _recordingHotKeySlot = null;
+            HotKeyService.ResumeHotKeys();
+            RefreshHotKeysUiState();
+        }
+    }
+
+    private void SetDraftHotKeySlot(string slot, string value)
+    {
+        switch (slot)
+        {
+            case "dpi": _draftHotKeyDpi = value; break;
+            case "tg": _draftHotKeyTg = value; break;
+            case "all": _draftHotKeyAll = value; break;
+        }
+    }
+
+    private bool IsDuplicateHotKeyInOtherSlot(string targetSlot, string candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate)) return false;
+        if (targetSlot != "dpi" && string.Equals(_draftHotKeyDpi, candidate, StringComparison.OrdinalIgnoreCase)) return true;
+        if (targetSlot != "tg" && string.Equals(_draftHotKeyTg, candidate, StringComparison.OrdinalIgnoreCase)) return true;
+        if (targetSlot != "all" && string.Equals(_draftHotKeyAll, candidate, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    private void RefreshHotKeysUiState()
+    {
+        if (HotKeyDpiButtonText == null || HotKeyTgButtonText == null || HotKeyAllButtonText == null || HotKeysEnabledToggle == null)
+            return;
+
+        bool enabled = HotKeysEnabledToggle.IsOn;
+        string emptyLabel = LocalizationService.T("Не назначено", "Not assigned");
+        string promptLabel = LocalizationService.T("Нажмите клавиши...", "Press keys...");
+
+        void ApplySlot(string slot, Button btn, Button clearBtn, TextBlock textBlock, string value)
+        {
+            bool recording = _recordingHotKeySlot == slot;
+            btn.IsEnabled = enabled;
+            clearBtn.IsEnabled = enabled && !string.IsNullOrWhiteSpace(value);
+            btn.Opacity = enabled ? 1.0 : 0.45;
+            clearBtn.Opacity = clearBtn.IsEnabled ? 1.0 : 0.35;
+
+            if (recording)
+            {
+                textBlock.Text = promptLabel;
+                btn.BorderBrush = ThemeTokens.GetBrush("BrandAccentBrush");
+                btn.Background = ThemeTokens.GetBrush("BrandAlphaBackground");
+            }
+            else
+            {
+                textBlock.Text = string.IsNullOrWhiteSpace(value) ? emptyLabel : value;
+                btn.ClearValue(Control.BorderBrushProperty);
+                btn.ClearValue(Control.BackgroundProperty);
+            }
+        }
+
+        ApplySlot("dpi", HotKeyDpiButton, HotKeyDpiClearBtn, HotKeyDpiButtonText, _draftHotKeyDpi);
+        ApplySlot("tg", HotKeyTgButton, HotKeyTgClearBtn, HotKeyTgButtonText, _draftHotKeyTg);
+        ApplySlot("all", HotKeyAllButton, HotKeyAllClearBtn, HotKeyAllButtonText, _draftHotKeyAll);
+
+        if (_recordingHotKeySlot == null && HotKeysStatusHintText != null)
+        {
+            HotKeysStatusHintText.Text = enabled
+                ? LocalizationService.T(
+                    "Нажмите на поле комбинации и введите новое сочетание, затем нажмите «Применить».",
+                    "Click a shortcut box, press the new key combination, then click \"Apply\".")
+                : LocalizationService.T(
+                    "Глобальные горячие клавиши отключены.",
+                    "Global hotkeys are disabled.");
+            HotKeysStatusHintText.Foreground = ThemeTokens.GetBrush("TextSecondaryBrush");
+        }
     }
 }

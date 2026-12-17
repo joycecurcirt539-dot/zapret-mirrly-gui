@@ -39,7 +39,7 @@ public static class NetworkLatencyService
         {
             Timeout = TimeSpan.FromSeconds(3)
         };
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.0.2");
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.1.0");
     }
 
     private static bool HasAuthenticationException(Exception ex)

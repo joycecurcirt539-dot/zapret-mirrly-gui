@@ -15,7 +15,7 @@
 [![Zapret Engine](https://img.shields.io/badge/zapret2-Flowseal_v2.0.0-1E293B?logo=github&logoColor=F5A623)](https://github.com/Flowseal/zapret-discord-youtube)
 [![mirrlyengine](https://img.shields.io/badge/Proxy-Mirrlyengine_V6_(Rust)-1E293B?logo=rust&logoColor=DEA584)](https://github.com/joycecurcirt539-dot/mirrlyengine)
 <br/>
-[![Version](https://img.shields.io/badge/Релиз-v2.0.2-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
+[![Version](https://img.shields.io/badge/Релиз-v2.1.0-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
 [![Language](https://img.shields.io/badge/Язык-RU_%7C_EN-1E293B?logo=translate&logoColor=26A5E4)](Services/LocalizationService.cs)
 [![Genesis](https://img.shields.io/badge/Генезис-20.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/joycecurcirt539-dot/zapret-mirrly-gui/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
@@ -213,6 +213,7 @@ flowchart TD
 ### Интерфейс WinUI 3 и системный трей
 * **Темы и материалы Windows:** `Тёмная`, `Светлая` и `Чёрный графит (AMOLED)`, подложки `Mica` и `Acrylic` для главного окна и виджета трея.
 * **Компактная навигация:** удалены лишние вкладки («Журнал логов», «Инструкция»); журналы работы отображаются непосредственно на рабочих экранах `DPI обход`, `Telegram Proxy` и `Диагностика`.
+* **Настраиваемые глобальные горячие клавиши:** переключение обхода DPI, Telegram Proxy или обоих режимов сразу из любого приложения; переназначение комбинаций и проверка конфликтов прямо в **Настройки -> Приложение**.
 * **Локализация `RU / EN`:** переключение языка интерфейса на лету через `LocalizationService` и `settings.json` (`auto` / `ru` / `en`).
 
 ### Нативный Telegram-прокси (`Mirrlyengine V6`)
@@ -283,11 +284,12 @@ flowchart TD
 ## 8. Быстрый старт и установка
 
 1. Убедитесь, что используется **Windows 10 версии 1809+ (x64)** или **Windows 11 (x64)**.
-2. Скачайте `ZapretMirrlyGUI.exe` со страницы **[Релизов GitHub](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases/latest)** и при необходимости сверьте `SHA-256` с файлом `SHA256SUMS.txt`.
-3. Поместите `ZapretMirrlyGUI.exe` в отдельный каталог без кириллицы и вне папки OneDrive (например, `C:\Tools\ZapretMirrlyGUI\`).
-4. Запустите приложение и подтвердите запрос UAC (права Администратора необходимы для драйвера `WinDivert64.sys`).
-5. На вкладке **«DPI обход»** выберите пресет (или проверьте оптимальный профиль во вкладке **«Диагностика»**) и нажмите **«Запустить обход»**, либо установите фоновую службу в **«Настройках»**.
-6. Для работы Telegram без общего VPN перейдите на вкладку **«Telegram Proxy»**, включите `mirrlyengine` и нажмите **«Подключить Telegram»**.
+2. Скачайте со страницы **[Релизов GitHub](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases/latest)**:
+   * **Рекомендуется:** **`ZapretMirrlyGUI-Setup.exe`** — фирменный установщик, который проверяет совместимость ОС и `BFE`, при необходимости устанавливает подписанный **Microsoft Visual C++ 2015–2022 Redistributable (x64)**, разворачивает приложение в распакованном виде в `C:\Program Files\Zapret Mirrly GUI`, создаёт ярлыки и добавляет деинсталлятор в «Приложения и возможности».
+   * **Альтернатива:** **`ZapretMirrlyGUI-Portable.exe`** — одиночный переносимый EXE без установки (поместите в каталог без кириллицы и вне OneDrive).
+3. При первом запуске подтвердите запрос UAC (права Администратора необходимы для драйвера `WinDivert64.sys`).
+4. На вкладке **«DPI обход»** выберите пресет (или проверьте оптимальный профиль во вкладке **«Диагностика»**) и нажмите **«Запустить обход»**, либо установите фоновую службу в **«Настройках»**.
+5. Для работы Telegram без общего VPN перейдите на вкладку **«Telegram Proxy»**, включите `mirrlyengine` и нажмите **«Подключить Telegram»**. При необходимости переназначьте глобальные горячие клавиши в **«Настройки -> Приложение»**.
 
 > [!TIP]
 > ### Настройки браузера для стабильной работы YouTube
@@ -317,6 +319,10 @@ flowchart TD
 | `TgWsProxyWorkerDomains` | `""` | Домен личного Cloudflare Worker (опционально) |
 | `BindInterface` | `"default"` | Сетевой интерфейс привязки для `winws2` |
 | `IpProtocolMode` | `"ipv4"` | Семейство протоколов (`ipv4`, `all`) |
+| `HotKeysEnabled` | `true` | Включение глобальных горячих клавиш |
+| `HotKeyToggleDpi` | `"Ctrl+Alt+Z"` | Горячая клавиша переключения обхода DPI |
+| `HotKeyToggleTg` | `"Ctrl+Alt+X"` | Горячая клавиша переключения Telegram Proxy |
+| `HotKeyToggleAll` | `"Ctrl+Alt+C"` | Горячая клавиша одновременного переключения DPI и прокси |
 | `GameFilterCustomTcpPorts` | `""` | Пользовательские диапазоны TCP-портов для `GameFilter` |
 | `GameFilterCustomUdpPorts` | `""` | Пользовательские диапазоны UDP-портов для `GameFilter` |
 
@@ -382,7 +388,7 @@ ZapretMirrlyGUI/
 
 ```powershell
 # 1. Клонирование точного релизного тега
-git clone --branch v2.0.2 --depth 1 https://github.com/joycecurcirt539-dot/zapret-mirrly-gui.git
+git clone --branch v2.1.0 --depth 1 https://github.com/joycecurcirt539-dot/zapret-mirrly-gui.git
 cd zapret-mirrly-gui
 $sha = (git rev-parse HEAD).Trim()
 
@@ -455,6 +461,7 @@ dotnet publish ZapretMirrlyGUI.csproj `
 | **`v2.0.0`** (17.12.2026) | `zapret2` + `Mirrlyengine V6` | Переход на Flowseal `zapret2` (`winws2.exe`, Lua), замена прокси на нативный `mirrlyengine.dll` (Rust), 16 проверок диагностики, редизайн UI/трея, `RU / EN`, усиление безопасности и детерминированная сборка. |
 | **`v2.0.1`** (17.12.2026) | Стабилизация и `tg://` фикс | 5-ступенчатый резолвер `TelegramLinkLauncher` (исправлена ошибка «Приложение не найдено»), обновление галереи скриншотов, коллажа и системных требований. |
 | **`v2.0.2`** (17.12.2026) | Экосистема MirrlyDev | Актуализирована страница «О проекте и поддержка» (`Mirrly TG Proxy`, `MirrlyGram`, `MirrlyBench`, `Mirrly`, портал `MirrlyDev`), удалены устаревшие карточки и обновлены ссылки репозиториев. |
+| **`v2.1.0`** (17.12.2026) | Установщик Setup и горячие клавиши | Создан фирменный GUI-установщик и деинсталлятор (`ZapretMirrlyGUI-Setup.exe`) с проверкой Windows 10 1809+ x64, автоустановкой VC++ Redistributable x64 и распакованным развёртыванием; добавлена настройка глобальных горячих клавиш в UI и лог сбоев запуска в `Program.cs`. |
 
 ---
 

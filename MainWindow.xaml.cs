@@ -102,10 +102,14 @@ public sealed partial class MainWindow : Window
 
         AppWindow.Closing += AppWindow_Closing;
 
-        HotKeyService.RegisterGlobalHotKeys(hWnd);
+        var hkResult = HotKeyService.RegisterFromSettings(hWnd, SettingsManager.Instance);
         HotKeyService.OnToggleDpiHotKeyPressed += () => DispatcherQueue.TryEnqueue(ToggleDpiFromHotKey);
         HotKeyService.OnToggleTgHotKeyPressed += () => DispatcherQueue.TryEnqueue(ToggleTgFromHotKey);
         HotKeyService.OnToggleAllHotKeyPressed += () => DispatcherQueue.TryEnqueue(ToggleAllFromHotKey);
+        if (hkResult.Conflicts.Count > 0)
+        {
+            System.Diagnostics.Debug.WriteLine($"[HotKeyService] Conflicts: {string.Join(", ", hkResult.Conflicts)}");
+        }
 
         NetworkMonitorService.StartMonitoring();
         NetworkMonitorService.OnNetworkConnecting += msg =>
@@ -201,7 +205,8 @@ public sealed partial class MainWindow : Window
         else
             ZapretService.StartBypass(SettingsManager.Instance.LastSelectedPreset, PresetManager.GetGameFilterConfig().Mode);
 
-        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, "HotKey: Ctrl+Alt+Z");
+        string label = string.IsNullOrEmpty(HotKeyService.ActiveDpiLabel) ? "HotKey" : $"HotKey: {HotKeyService.ActiveDpiLabel}";
+        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, label);
     }
 
     private async void ToggleTgFromHotKey()
@@ -211,7 +216,8 @@ public sealed partial class MainWindow : Window
         else
             await TgWsProxyService.StartProxyAsync();
 
-        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, "HotKey: Ctrl+Alt+X");
+        string label = string.IsNullOrEmpty(HotKeyService.ActiveTgLabel) ? "HotKey" : $"HotKey: {HotKeyService.ActiveTgLabel}";
+        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, label);
     }
 
     private async void ToggleAllFromHotKey()
@@ -227,7 +233,8 @@ public sealed partial class MainWindow : Window
             await TgWsProxyService.StartProxyAsync();
         }
 
-        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, "HotKey: Ctrl+Alt+C");
+        string label = string.IsNullOrEmpty(HotKeyService.ActiveAllLabel) ? "HotKey" : $"HotKey: {HotKeyService.ActiveAllLabel}";
+        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, label);
     }
 
     private void RootNavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
@@ -459,8 +466,14 @@ public sealed partial class MainWindow : Window
         LocalizationService.NotifyLanguageChanged();
     }
 
+    public HotKeyRegistrationResult ApplyHotKeySettings()
+    {
+        return HotKeyService.ReapplyCurrentSettings(SettingsManager.Instance);
+    }
+
     public void ExitAppPublic()
     {
+        HotKeyService.UnregisterGlobalHotKeys();
         RemoveTrayIcon();
         if (ZapretService.IsRunning) ZapretService.StopBypass();
         if (TgWsProxyService.IsRunning) TgWsProxyService.StopProxy();
@@ -555,7 +568,7 @@ public sealed partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(changelog))
         {
             changelog = LocalizationService.T(
-                @"### Zapret Mirrly GUI v2.0.2
+                @"### Zapret Mirrly GUI v2.1.0
 
 • **Ядро zapret2 (Flowseal v2.0.0)**:
   - Переход на winws2.exe и Lua-стратегии, включая пресеты ALT14 и FAKE TLS AUTO ALT4.
@@ -569,8 +582,10 @@ public sealed partial class MainWindow : Window
 
 • **Интерфейс и стабильность**:
   - Единая система тем (Тёмная, Чёрный графит, Светлая), обновленный виджет трея, выбор языка `RU / EN` и компактная компоновка без лишних вкладок.
+  - Полноценная настройка глобальных горячих клавиш в разделе «Настройки -> Приложение» с записью любых сочетаний и проверкой системных конфликтов.
+  - Стилизованный установщик `ZapretMirrlyGUI-Setup.exe` с проверкой Windows 10 1809+ x64, автоустановкой VC++ Redistributable x64 и расширенным логом ошибок запуска.
   - Актуализирован раздел экосистемы MirrlyDev на вкладке «Поддержать» (`Mirrly TG Proxy`, `MirrlyGram`, `MirrlyBench`, `Mirrly`, сайт MirrlyDev).",
-                @"### Zapret Mirrly GUI v2.0.2
+                @"### Zapret Mirrly GUI v2.1.0
 
 • **zapret2 Core (Flowseal v2.0.0)**:
   - Switched to winws2.exe and Lua desync strategies, including ALT14 and FAKE TLS AUTO ALT4 presets.
@@ -583,7 +598,7 @@ public sealed partial class MainWindow : Window
   - Fixed one-click Telegram connection (`tg://`): direct handoff to running clients with registry, install-path, and `https://t.me` fallbacks.
 
 • **Interface & Localization**:
-  - Unified Dark / Pitch Graphite / Light theme system, redesigned tray widget, RU / EN localization, and updated MirrlyDev ecosystem links.");
+  - Unified Dark / Pitch Graphite / Light theme system, redesigned tray widget, RU / EN localization, customizable global hotkeys, stylized Setup installer with VC++ x64 preflight, and updated MirrlyDev ecosystem links.");
         }
 
         ShowVersionModal(

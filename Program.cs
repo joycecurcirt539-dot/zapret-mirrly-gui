@@ -1,17 +1,27 @@
-﻿using Microsoft.UI.Xaml;
-using Microsoft.UI.Dispatching;
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using ZapretMirrlyGUI.Services;
 
 namespace ZapretMirrlyGUI;
 
 public static class Program
 {
+    private const uint MB_OK = 0x00000000;
+    private const uint MB_ICONERROR = 0x00000010;
     private static Mutex? _singleInstanceMutex;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
     [STAThread]
     public static void Main(string[] args)
     {
-        bool skipAdminCheck = System.Linq.Enumerable.Contains(args, "--no-admin-check");
+        bool skipAdminCheck = args.Contains("--no-admin-check");
         if (!IsAdministrator() && !skipAdminCheck)
         {
             try
@@ -32,23 +42,72 @@ public static class Program
             return;
         }
 
-        _singleInstanceMutex = new Mutex(initiallyOwned: true, @"Local\ZapretMirrlyGUI.SingleInstance", out var createdNew);
-        if (!createdNew)
+        bool skipSingleInstance = args.Contains("--qa-instance");
+        if (!skipSingleInstance)
         {
-            _singleInstanceMutex.Dispose();
-            _singleInstanceMutex = null;
-            return;
+            _singleInstanceMutex = new Mutex(initiallyOwned: true, @"Local\ZapretMirrlyGUI.SingleInstance", out var createdNew);
+            if (!createdNew)
+            {
+                _singleInstanceMutex.Dispose();
+                _singleInstanceMutex = null;
+                return;
+            }
         }
 
-        Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
-        WinRT.ComWrappersSupport.InitializeComWrappers();
-
-        Application.Start(p =>
+        try
         {
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
-            SynchronizationContext.SetSynchronizationContext(context);
-            var app = new App();
-        });
+            Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+
+            Application.Start(p =>
+            {
+                var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                SynchronizationContext.SetSynchronizationContext(context);
+                _ = new App();
+            });
+        }
+        catch (Exception ex)
+        {
+            string logPath = WriteStartupCrashLog(ex);
+            string msg =
+                $"Не удалось запустить Zapret Mirrly GUI.\n\n" +
+                $"Причина: {ex.GetType().Name}: {ex.Message}\n\n" +
+                $"Что проверить:\n" +
+                $"1. Установите Visual C++ 2015-2022 Redistributable (x64) или запустите установщик ZapretMirrlyGUI-Setup.exe.\n" +
+                $"2. Убедитесь, что используется Windows 10 версии 1809 (17763) или выше (64-bit).\n\n" +
+                $"Лог ошибки: {logPath}";
+            try
+            {
+                MessageBoxW(IntPtr.Zero, msg, "Zapret Mirrly GUI — Ошибка запуска", MB_OK | MB_ICONERROR);
+            }
+            catch { }
+        }
+    }
+
+    private static string WriteStartupCrashLog(Exception ex)
+    {
+        try
+        {
+            string dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ZapretMirrlyGUI",
+                "crash_reports");
+            Directory.CreateDirectory(dir);
+            string logPath = Path.Combine(dir, "startup_crash.log");
+            string entry =
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] STARTUP CRASH\n" +
+                $"OS: {Environment.OSVersion}\n" +
+                $"64BitOS: {Environment.Is64BitOperatingSystem} | 64BitProc: {Environment.Is64BitProcess}\n" +
+                $"BaseDir: {AppContext.BaseDirectory}\n" +
+                $"Exception: {ex}\n" +
+                $"----------------------------------------\n";
+            File.AppendAllText(logPath, entry);
+            return logPath;
+        }
+        catch
+        {
+            return "(не удалось записать лог)";
+        }
     }
 
     private static bool IsAdministrator()

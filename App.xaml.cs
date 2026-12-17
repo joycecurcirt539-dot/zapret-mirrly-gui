@@ -59,13 +59,13 @@ public partial class App : Application
     {
         try
         {
-            string baseDir = AppContext.BaseDirectory;
+            string baseDir = AssetsExtractor.GetAppDataRoot();
             string logsDir = Path.Combine(baseDir, "crash_reports");
             Directory.CreateDirectory(logsDir);
 
             string timeStamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
             string crashFile = Path.Combine(logsDir, $"crash_{timeStamp}.txt");
-            string mainCrashLog = Path.Combine(baseDir, "crash.txt");
+            string mainCrashLog = Path.Combine(logsDir, "crash.txt");
 
             string details = $"==========================================" + Environment.NewLine +
                              $"[CRASH REPORT] {DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}" + Environment.NewLine +

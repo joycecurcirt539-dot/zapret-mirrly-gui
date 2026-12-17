@@ -1,0 +1,240 @@
+<Window x:Class="ZapretMirrlyGUI.Setup.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Zapret Mirrly GUI Setup"
+        Width="700"
+        Height="520"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        FontFamily="Segoe UI">
+
+    <Border Background="#0D0E12"
+            BorderBrush="#2A2D36"
+            BorderThickness="1"
+            CornerRadius="14"
+            ClipToBounds="True">
+        <Grid>
+            <!-- Ambient subtle warm brass accent top-left -->
+            <Border IsHitTestVisible="False" VerticalAlignment="Top" Height="180" Opacity="0.16">
+                <Border.Background>
+                    <RadialGradientBrush GradientOrigin="0.18,0.1" Center="0.18,0.1" RadiusX="0.7" RadiusY="0.9">
+                        <GradientStop Color="#C8A878" Offset="0" />
+                        <GradientStop Color="#000D0E12" Offset="1" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+
+            <Grid Margin="24,18,24,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Top Custom Title Bar -->
+                <Grid Grid.Row="0" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" Background="Transparent" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="40" Height="40" CornerRadius="10" Background="#181A1F" BorderBrush="#44C8A878" BorderThickness="1" Padding="6" Margin="0,0,12,0">
+                            <Image x:Name="LogoImage" Stretch="Uniform" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="BrandTitleText" Text="Zapret Mirrly GUI" FontSize="17" FontWeight="SemiBold" Foreground="#F2F3F5" />
+                                <Border Background="#C8A878" CornerRadius="9" Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="v2.1.0" FontSize="10.5" FontWeight="Bold" Foreground="#121316" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock x:Name="BrandSubtitleText" Text="Установщик и система проверки среды Windows" FontSize="11.5" Foreground="#9EA4B0" Margin="0,1,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button x:Name="LangSwitchButton" Click="LangSwitchButton_Click" Style="{StaticResource SecondaryButtonStyle}" Height="28" Padding="10,0" Margin="0,0,8,0">
+                            <TextBlock x:Name="LangSwitchText" Text="RU" FontSize="11" FontWeight="SemiBold" />
+                        </Button>
+                        <Button x:Name="MinimizeButton" Click="MinimizeButton_Click" Style="{StaticResource TitleBarButtonStyle}" Margin="0,0,4,0">
+                            <TextBlock Text="—" FontSize="12" Margin="0,-2,0,0" />
+                        </Button>
+                        <Button x:Name="CloseButton" Click="CloseButton_Click" Style="{StaticResource TitleBarButtonStyle}">
+                            <TextBlock Text="✕" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Main Views -->
+                <Grid Grid.Row="1">
+                    <!-- VIEW 1: Welcome & Preflight -->
+                    <StackPanel x:Name="WelcomeView" Visibility="Visible">
+                        <!-- Preflight checks card -->
+                        <Border Background="#181A1F" BorderBrush="#282B33" BorderThickness="1" CornerRadius="10" Padding="16,12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="PreflightHeader" Text="ПРОВЕРКА СИСТЕМЫ" FontSize="10.5" FontWeight="Bold" Foreground="#C8A878" Margin="0,0,0,8" />
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="OsCheckLabel" Grid.Column="0" Text="Операционная система (требуется Win10 1809+ x64)" FontSize="12.5" Foreground="#F2F3F5" VerticalAlignment="Center" />
+                                    <Border x:Name="OsBadge" Grid.Column="1" CornerRadius="5" Padding="8,2" BorderThickness="1">
+                                        <TextBlock x:Name="OsBadgeText" FontSize="11" FontWeight="SemiBold" />
+                                    </Border>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="VcCheckLabel" Grid.Column="0" Text="Microsoft Visual C++ 2015-2022 Redistributable (x64)" FontSize="12.5" Foreground="#F2F3F5" VerticalAlignment="Center" />
+                                    <Border x:Name="VcBadge" Grid.Column="1" CornerRadius="5" Padding="8,2" BorderThickness="1">
+                                        <TextBlock x:Name="VcBadgeText" FontSize="11" FontWeight="SemiBold" />
+                                    </Border>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="BfeCheckLabel" Grid.Column="0" Text="Служба базовой фильтрации Windows (BFE)" FontSize="12.5" Foreground="#F2F3F5" VerticalAlignment="Center" />
+                                    <Border x:Name="BfeBadge" Grid.Column="1" CornerRadius="5" Padding="8,2" BorderThickness="1">
+                                        <TextBlock x:Name="BfeBadgeText" FontSize="11" FontWeight="SemiBold" />
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Install Directory Card -->
+                        <Border Background="#181A1F" BorderBrush="#282B33" BorderThickness="1" CornerRadius="10" Padding="16,12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="InstallPathHeader" Text="ПАПКА УСТАНОВКИ" FontSize="10.5" FontWeight="Bold" Foreground="#C8A878" Margin="0,0,0,8" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="InstallPathBox"
+                                             Grid.Column="0"
+                                             TextChanged="InstallPathBox_TextChanged"
+                                             Height="36"
+                                             Background="#121316"
+                                             Foreground="#F2F3F5"
+                                             BorderBrush="#2E323B"
+                                             BorderThickness="1"
+                                             Padding="10,7"
+                                             FontSize="12.5"
+                                             Margin="0,0,8,0" />
+                                    <Button x:Name="BrowsePathButton" Grid.Column="1" Click="BrowsePathButton_Click" Style="{StaticResource SecondaryButtonStyle}" Height="36">
+                                        <TextBlock x:Name="BrowseButtonText" Text="Обзор..." />
+                                    </Button>
+                                </Grid>
+                                <TextBlock x:Name="PathValidationText" Visibility="Collapsed" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Options Card -->
+                        <Border Background="#181A1F" BorderBrush="#282B33" BorderThickness="1" CornerRadius="10" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock x:Name="OptionsHeader" Text="ПАРАМЕТРЫ" FontSize="10.5" FontWeight="Bold" Foreground="#C8A878" Margin="0,0,0,8" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <CheckBox x:Name="InstallVcCheck" Style="{StaticResource MirrlyCheckBoxStyle}" IsChecked="True" Margin="0,0,0,6"
+                                                  Content="Установить VC++ x64 при отсутствии" />
+                                        <CheckBox x:Name="DesktopShortcutCheck" Style="{StaticResource MirrlyCheckBoxStyle}" IsChecked="True"
+                                                  Content="Создать ярлык на Рабочем столе" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <CheckBox x:Name="StartMenuShortcutCheck" Style="{StaticResource MirrlyCheckBoxStyle}" IsChecked="True" Margin="0,0,0,6"
+                                                  Content="Добавить ярлыки в меню Пуск" />
+                                        <CheckBox x:Name="RunAtStartupCheck" Style="{StaticResource MirrlyCheckBoxStyle}" IsChecked="False"
+                                                  Content="Запускать вместе с Windows" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- VIEW 2: Unsupported OS -->
+                    <Border x:Name="UnsupportedView" Visibility="Collapsed" Background="#181A1F" BorderBrush="#55F87171" BorderThickness="1" CornerRadius="12" Padding="24" VerticalAlignment="Center">
+                        <StackPanel>
+                            <TextBlock x:Name="UnsupportedTitle" Text="Операционная система не поддерживается" FontSize="18" FontWeight="SemiBold" Foreground="#F87171" Margin="0,0,0,10" />
+                            <TextBlock x:Name="UnsupportedDetectedText" FontSize="13" Foreground="#DDE1E8" Margin="0,0,0,10" TextWrapping="Wrap" />
+                            <TextBlock x:Name="UnsupportedReasonText"
+                                       Text="Zapret Mirrly GUI v2.1.0 требует Windows 10 версии 1809 (сборка 17763) или выше (64-bit x64), либо Windows 11 x64. Компоненты WinUI 3, .NET 10, Mirrlyengine V6 и winws2.exe не могут работать на Windows 7 / 8 / 8.1 и 32-разрядных системах."
+                                       FontSize="12.5" Foreground="#9EA4B0" TextWrapping="Wrap" LineHeight="19" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- VIEW 3: Progress -->
+                    <Border x:Name="ProgressView" Visibility="Collapsed" Background="#181A1F" BorderBrush="#282B33" BorderThickness="1" CornerRadius="12" Padding="24" VerticalAlignment="Center">
+                        <StackPanel>
+                            <TextBlock x:Name="ProgressTitleText" Text="Выполняется установка..." FontSize="17" FontWeight="SemiBold" Foreground="#F2F3F5" Margin="0,0,0,6" />
+                            <TextBlock x:Name="ProgressStatusText" Text="Подготовка..." FontSize="13" Foreground="#9EA4B0" Margin="0,0,0,16" />
+
+                            <ProgressBar x:Name="InstallProgressBar" Minimum="0" Maximum="100" Value="0" Height="8"
+                                         Background="#121316" Foreground="#C8A878" BorderBrush="#282B33" BorderThickness="1" />
+
+                            <TextBlock x:Name="ProgressPercentText" Text="0%" FontSize="12" Foreground="#C8A878" HorizontalAlignment="Right" Margin="0,8,0,0" FontFamily="Consolas" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- VIEW 4: Complete / Error -->
+                    <Border x:Name="DoneView" Visibility="Collapsed" Background="#181A1F" BorderBrush="#282B33" BorderThickness="1" CornerRadius="12" Padding="24" VerticalAlignment="Center">
+                        <StackPanel>
+                            <TextBlock x:Name="DoneTitleText" Text="Установка завершена" FontSize="19" FontWeight="SemiBold" Foreground="#34D399" Margin="0,0,0,8" />
+                            <TextBlock x:Name="DoneBodyText" FontSize="13" Foreground="#DDE1E8" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,14" />
+                            <CheckBox x:Name="LaunchAfterFinishCheck" Style="{StaticResource MirrlyCheckBoxStyle}" IsChecked="True"
+                                      Content="Запустить Zapret Mirrly GUI сразу после закрытия установщика" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- VIEW 5: Uninstall -->
+                    <Border x:Name="UninstallView" Visibility="Collapsed" Background="#181A1F" BorderBrush="#282B33" BorderThickness="1" CornerRadius="12" Padding="22" VerticalAlignment="Center">
+                        <StackPanel>
+                            <TextBlock x:Name="UninstallTitleText" Text="Удаление Zapret Mirrly GUI" FontSize="18" FontWeight="SemiBold" Foreground="#F2F3F5" Margin="0,0,0,8" />
+                            <TextBlock x:Name="UninstallDescText"
+                                       Text="Установщик остановит службу zapret, выгрузит драйвер WinDivert, очистит %ProgramData%\ZapretMirrlyGUI, удалит ярлыки и файлы приложения."
+                                       FontSize="12.5" Foreground="#9EA4B0" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,14" />
+                            <TextBlock x:Name="UninstallPathText" FontSize="12" Foreground="#C8A878" Margin="0,0,0,14" FontFamily="Consolas" />
+                            <CheckBox x:Name="RemoveUserDataCheck" Style="{StaticResource MirrlyCheckBoxStyle}" IsChecked="False"
+                                      Content="Также удалить пользовательские настройки и списки доменов (%LocalAppData%)" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Bottom Action Row -->
+                <Grid Grid.Row="2" Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="FooterHintText" Grid.Column="0" Text="Flowseal zapret2 + Mirrlyengine V6" FontSize="11.5" Foreground="#6F7682" VerticalAlignment="Center" />
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button x:Name="SecondaryFooterButton" Click="SecondaryFooterButton_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,0">
+                            <TextBlock x:Name="SecondaryFooterButtonText" Text="Отмена" />
+                        </Button>
+                        <Button x:Name="PrimaryFooterButton" Click="PrimaryFooterButton_Click" Style="{StaticResource BrassPrimaryButtonStyle}">
+                            <TextBlock x:Name="PrimaryFooterButtonText" Text="Установить" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

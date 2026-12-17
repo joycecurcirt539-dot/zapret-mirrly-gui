@@ -191,6 +191,100 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
+                        <!-- Grouped Card: Global HotKeys -->
+                        <Border x:Name="HotKeysCard" Style="{StaticResource GlassCardStyle}" Padding="16">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <TextBlock Text="ГОРЯЧИЕ КЛАВИШИ" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                                        <FontIcon Glyph="&#xE946;" FontSize="11" Foreground="{ThemeResource TextMutedBrush}"
+                                                  ToolTipService.ToolTip="Глобальные сочетания работают поверх любых окон. Нажмите на кнопку и задайте комбинацию; Esc — отмена, Backspace — очистка." VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" x:Name="ResetHotKeysButton" Click="ResetHotKeysButton_Click"
+                                            services:MotionBehavior.PressScale="True"
+                                            Style="{StaticResource SecondaryActionButtonStyle}" Height="26" Padding="10,0">
+                                        <TextBlock Text="Сбросить" FontSize="11" />
+                                    </Button>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Включить глобальные горячие клавиши" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Быстрое переключение обхода DPI и Telegram Proxy" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" x:Name="HotKeysEnabledToggle" OnContent="" OffContent="" MinWidth="0" Toggled="HotKeysEnabledToggle_Toggled" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Переключить DPI обход" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Запуск или остановка winws2.exe" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" x:Name="HotKeyDpiButton" Click="HotKeyCaptureButton_Click" Tag="dpi"
+                                            services:MotionBehavior.PressScale="True"
+                                            Style="{StaticResource SecondaryActionButtonStyle}" Width="178" Height="32" Padding="10,0"
+                                            ToolTipService.ToolTip="Нажмите и задайте новое сочетание клавиш">
+                                        <TextBlock x:Name="HotKeyDpiButtonText" Text="Ctrl+Alt+Z" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold" />
+                                    </Button>
+                                    <Button Grid.Column="2" x:Name="HotKeyDpiClearBtn" Click="HotKeyClearButton_Click" Tag="dpi"
+                                            services:MotionBehavior.PressScale="True"
+                                            Style="{StaticResource SecondaryActionButtonStyle}" Width="32" Height="32" Padding="0"
+                                            ToolTipService.ToolTip="Очистить сочетание">
+                                        <FontIcon Glyph="&#xE711;" FontSize="11" />
+                                    </Button>
+                                </Grid>
+
+                                <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Переключить Telegram Proxy" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Запуск или остановка mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" x:Name="HotKeyTgButton" Click="HotKeyCaptureButton_Click" Tag="tg"
+                                            services:MotionBehavior.PressScale="True"
+                                            Style="{StaticResource SecondaryActionButtonStyle}" Width="178" Height="32" Padding="10,0"
+                                            ToolTipService.ToolTip="Нажмите и задайте новое сочетание клавиш">
+                                        <TextBlock x:Name="HotKeyTgButtonText" Text="Ctrl+Alt+X" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold" />
+                                    </Button>
+                                    <Button Grid.Column="2" x:Name="HotKeyTgClearBtn" Click="HotKeyClearButton_Click" Tag="tg"
+                                            services:MotionBehavior.PressScale="True"
+                                            Style="{StaticResource SecondaryActionButtonStyle}" Width="32" Height="32" Padding="0"
+                                            ToolTipService.ToolTip="Очистить сочетание">
+                                        <FontIcon Glyph="&#xE711;" FontSize="11" />
+                                    </Button>
+                                </Grid>
+
+                                <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Переключить всё" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Одновременный запуск или остановка DPI и прокси" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" x:Name="HotKeyAllButton" Click="HotKeyCaptureButton_Click" Tag="all"
+                                            services:MotionBehavior.PressScale="True"
+                                            Style="{StaticResource SecondaryActionButtonStyle}" Width="178" Height="32" Padding="10,0"
+                                            ToolTipService.ToolTip="Нажмите и задайте новое сочетание клавиш">
+                                        <TextBlock x:Name="HotKeyAllButtonText" Text="Ctrl+Alt+C" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold" />
+                                    </Button>
+                                    <Button Grid.Column="2" x:Name="HotKeyAllClearBtn" Click="HotKeyClearButton_Click" Tag="all"
+                                            services:MotionBehavior.PressScale="True"
+                                            Style="{StaticResource SecondaryActionButtonStyle}" Width="32" Height="32" Padding="0"
+                                            ToolTipService.ToolTip="Очистить сочетание">
+                                        <FontIcon Glyph="&#xE711;" FontSize="11" />
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock x:Name="HotKeysStatusHintText"
+                                           Text="Нажмите на поле комбинации и введите новое сочетание, затем нажмите «Применить»."
+                                           Style="{StaticResource MirrlyTextSmallStyle}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- 2. Фильтры DPI -->
