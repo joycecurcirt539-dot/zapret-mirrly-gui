@@ -3,28 +3,31 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace ZapretMirrlyGUI.Services;
 
 public static class ZapretService
 {
+    private const string PinnedFlowsealCommit = "7c8937de28e0cf6534e565f2ee3820450018e7f0";
+    private const string ExpectedIpsetSha256 = "3CC04A2921AB490134C68B6609612F49CA7F69524AD3DDD4C144AFC6C3E6CA59";
+    private const string ExpectedHostsSha256 = "F0AD6AF666C8642003E2C5F4F9B181E99BE95DCF15693572ECCEE4D39A3A86C0";
+
     private static Process? _runningProcess;
     private static readonly Queue<string> _logHistory = new();
     private const int MaxLogHistory = 2000;
-    
+
     public static event Action<string>? OnLogReceived;
     public static event Action<bool>? OnStatusChanged;
 
     public static bool IsRunning => _runningProcess != null && !_runningProcess.HasExited;
     public static bool IsDiagnosticsRunning { get; set; } = false;
-
-    // ── Elevation helpers ──────────────────────────────────────────────────────
-    // The GUI runs as asInvoker (normal user). Privileged child processes
-    // (winws.exe, sc.exe) are launched via ShellExecuteEx with verb "runas".
-    // This avoids UIPI that would block PrintScreen when GUI itself ran as admin.
 
     private static string RunElevated(string fileName, string arguments, int timeoutMs = 15000)
     {
@@ -73,7 +76,6 @@ public static class ZapretService
 
     public static string FindZapretRoot()
     {
-        // 0. Check custom user override path
         if (!SettingsManager.Instance.UseAutoPaths)
         {
             var customRoot = SettingsManager.Instance.CustomZapretRoot;
@@ -86,7 +88,6 @@ public static class ZapretService
         var exePath = Environment.ProcessPath;
         var exeDir = string.IsNullOrEmpty(exePath) ? AppContext.BaseDirectory : Path.GetDirectoryName(exePath);
 
-        // 1. Check next to the EXE (for debug / custom override)
         if (!string.IsNullOrEmpty(exeDir))
         {
             var localCandidate = Path.Combine(exeDir, "zapret");
@@ -96,7 +97,6 @@ public static class ZapretService
             }
         }
 
-        // 2. Search parent directories of the running process path (workspace / dev repository)
         var current = exeDir;
         while (!string.IsNullOrEmpty(current))
         {
@@ -108,7 +108,6 @@ public static class ZapretService
             current = parent;
         }
 
-        // 3. Check in LocalAppData (for embedded self-extracted version)
         var appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZapretMirrlyGUI", "zapret");
         if (Directory.Exists(appDataPath))
         {
@@ -132,32 +131,60 @@ public static class ZapretService
         return Path.Combine(FindZapretRoot(), "lists");
     }
 
+    public static string GetWinwsExecutablePath(string? rootOverride = null)
+    {
+        var root = rootOverride ?? FindZapretRoot();
+        var winws2 = Path.Combine(root, "bin", "winws2.exe");
+        if (File.Exists(winws2)) return winws2;
+        var winws1 = Path.Combine(root, "bin", "winws.exe");
+        return File.Exists(winws1) ? winws1 : winws2;
+    }
+
+    public static string GetLocalZapretVersion()
+    {
+        try
+        {
+            var root = FindZapretRoot();
+            var serviceBat = Path.Combine(root, "service.bat");
+            if (File.Exists(serviceBat))
+            {
+                foreach (var line in File.ReadLines(serviceBat).Take(15))
+                {
+                    var m = Regex.Match(line, @"LOCAL_VERSION=([^\s""]+)", RegexOptions.IgnoreCase);
+                    if (m.Success) return m.Groups[1].Value.Trim();
+                }
+            }
+        }
+        catch { }
+
+        return "2.0.0";
+    }
+
     public static List<string> GetPresets()
     {
         return PresetManager.GetAvailablePresets();
     }
 
-    public static string ParseArgumentsFromBatch(string batchFilename, string gameFilterMode)
+    public static string ParseArgumentsFromBatch(string batchFilename, string? gameFilterMode = null, bool forService = false)
     {
-        return PresetManager.BuildFinalWinwsArguments(batchFilename, gameFilterMode);
+        return PresetManager.BuildFinalWinwsArguments(batchFilename, gameFilterMode, forService);
     }
 
-    public static void StartBypass(string batchFilename, string gameFilterMode)
+    public static void StartBypass(string batchFilename, string? gameFilterMode = null)
     {
         if (IsRunning) StopBypass();
         KillAllWinwsProcesses();
         System.Threading.Thread.Sleep(200);
 
-        // Ensure all required user list files exist and enable TCP Timestamps
         PresetManager.EnsureUserListsExist();
         EnableTcpTimestamps();
 
         var root = FindZapretRoot();
-        var winwsPath = Path.Combine(root, "bin", "winws.exe");
-        var args = ParseArgumentsFromBatch(batchFilename, gameFilterMode);
+        var winwsPath = GetWinwsExecutablePath(root);
+        var args = ParseArgumentsFromBatch(batchFilename, gameFilterMode, forService: false);
 
-        Log($"[SERVICE] Запуск {batchFilename} (скрытый фоновый режим)...");
-        Log($"[CMD] {winwsPath} {args}");
+        Log($"[SERVICE] Запуск {batchFilename} (winws2.exe, фоновый режим)...");
+        Log($"[CMD] \"{winwsPath}\" {args}");
 
         var startInfo = new ProcessStartInfo
         {
@@ -176,17 +203,16 @@ public static class ZapretService
             _runningProcess.Exited += (s, e) =>
             {
                 OnStatusChanged?.Invoke(false);
-                Log("[SERVICE] Процесс winws.exe завершён.");
+                Log("[SERVICE] Процесс winws2.exe завершён.");
             };
 
             _runningProcess.Start();
-
             OnStatusChanged?.Invoke(true);
-            Log($"[SERVICE] winws.exe успешно запущен в фоновом режиме (PID: {_runningProcess.Id}).");
+            Log($"[SERVICE] winws2.exe успешно запущен в фоновом режиме (PID: {_runningProcess.Id}).");
         }
         catch (Exception ex)
         {
-            Log($"[SERVICE ERROR] Не удалось запустить winws.exe: {ex.Message}");
+            Log($"[SERVICE ERROR] Не удалось запустить winws2.exe: {ex.Message}");
             _runningProcess = null;
             OnStatusChanged?.Invoke(false);
         }
@@ -200,7 +226,7 @@ public static class ZapretService
             {
                 if (!_runningProcess.HasExited)
                 {
-                    Log("[SERVICE] Завершение процесса winws.exe...");
+                    Log("[SERVICE] Завершение процесса winws2.exe...");
                     _runningProcess.Kill(entireProcessTree: true);
                 }
             }
@@ -213,42 +239,38 @@ public static class ZapretService
                 _runningProcess.Dispose();
                 _runningProcess = null;
                 OnStatusChanged?.Invoke(false);
-                Log("[SERVICE] Процесс winws.exe завершен.");
+                Log("[SERVICE] Процесс winws2.exe завершен.");
             }
         }
 
-        // Also clean up any orphan processes
         KillAllWinwsProcesses();
     }
 
-
-
-
     public static void KillAllWinwsProcesses()
     {
-        try
+        foreach (var procName in new[] { "winws2", "winws" })
         {
-            foreach (var proc in Process.GetProcessesByName("winws"))
+            try
             {
-                try
+                foreach (var proc in Process.GetProcessesByName(procName))
                 {
-                    proc.Kill(true);
-                    Log($"[SERVICE] Принудительно завершен сторонний процесс winws.exe (PID: {proc.Id})");
+                    try
+                    {
+                        proc.Kill(true);
+                        Log($"[SERVICE] Принудительно завершен процесс {procName}.exe (PID: {proc.Id})");
+                    }
+                    catch { }
                 }
-                catch { }
             }
-        }
-        catch (Exception ex)
-        {
-            Log($"[SERVICE ERROR] Не удалось завершить процессы winws.exe: {ex.Message}");
+            catch (Exception ex)
+            {
+                Log($"[SERVICE ERROR] Не удалось завершить процессы {procName}.exe: {ex.Message}");
+            }
         }
     }
 
     public static string ExecuteCommand(string fileName, string arguments)
     {
-        // sc.exe and similar tools require elevation — use runas via RunElevated.
-        // For read-only queries that don't strictly need admin, we try directly first
-        // and fall back to elevated if we get access denied.
         try
         {
             var startInfo = new ProcessStartInfo
@@ -267,7 +289,6 @@ public static class ZapretService
             var output = process.StandardOutput.ReadToEnd();
             var error = process.StandardError.ReadToEnd();
             process.WaitForExit();
-            // If access denied, retry elevated
             if (process.ExitCode == 5 || output.Contains("Access is denied", StringComparison.OrdinalIgnoreCase))
                 return RunElevated(fileName, arguments);
             return string.IsNullOrWhiteSpace(error) ? output : $"{output}\nError: {error}";
@@ -278,63 +299,60 @@ public static class ZapretService
         }
     }
 
-    public static bool IsServiceInstalled()
+    public static bool IsServiceInstalled() => Win32ServiceManager.IsServiceInstalled("zapret");
+    public static string GetServiceStatus() => Win32ServiceManager.GetServiceStatusName("zapret");
+
+    public static string FormatServiceStatusRu(string? rawStatus)
     {
-        return Win32ServiceManager.IsServiceInstalled("zapret");
+        return (rawStatus ?? "").ToUpperInvariant() switch
+        {
+            "RUNNING" => LocalizationService.T("Работает", "Running"),
+            "STOPPED" or "ОТКЛЮЧЕН" => LocalizationService.T("Остановлена", "Stopped"),
+            "START_PENDING" => LocalizationService.T("Запускается", "Starting"),
+            "STOP_PENDING" => LocalizationService.T("Останавливается", "Stopping"),
+            "NOT_INSTALLED" or "НЕ УСТАНОВЛЕНА" => LocalizationService.T("Не установлена", "Not installed"),
+            _ => string.IsNullOrWhiteSpace(rawStatus) ? LocalizationService.T("Неизвестно", "Unknown") : rawStatus
+        };
     }
 
-    public static string GetServiceStatus()
-    {
-        return Win32ServiceManager.GetServiceStatusName("zapret");
-    }
-
-    public static string InstallService(string batchFilename, string gameFilterMode)
+    public static string InstallService(string batchFilename, string? gameFilterMode = null)
     {
         Log("[SERVICE] Остановка и удаление предыдущей службы zapret...");
         RemoveService();
 
-        // Enable TCP Timestamps automatically
         EnableTcpTimestamps();
+        PresetManager.EnsureUserListsExist();
 
-        var root = FindZapretRoot();
-        var winwsPath = Path.Combine(root, "bin", "winws.exe");
-        var args = ParseArgumentsFromBatch(batchFilename, gameFilterMode);
-        var settings = SettingsManager.Instance;
-
-        if (!string.IsNullOrWhiteSpace(settings.BindInterface) && settings.BindInterface != "default")
+        if (!ServiceStagingManager.PrepareAndVerifyServiceDirectory(out var serviceRoot, out var stageError))
         {
-            args += $" --ifname=\"{settings.BindInterface}\"";
+            Log($"[SERVICE ERROR] Не удалось подготовить защищённый каталог службы: {stageError}");
+            return LocalizationService.T(
+                $"Ошибка подготовки защищённого каталога службы: {stageError}",
+                $"Failed to prepare hardened service directory: {stageError}");
         }
 
-        if (settings.AutoHostlist)
+        var winwsPath = Path.Combine(serviceRoot, "bin", "winws2.exe");
+        var args = ParseArgumentsFromBatch(batchFilename, gameFilterMode, forService: true);
+        if (string.IsNullOrWhiteSpace(args))
         {
-            var listsDir = FindListsDirectory();
-            var autoListPath = Path.Combine(listsDir, "autohostlist.txt");
-            try 
-            { 
-                Directory.CreateDirectory(listsDir); 
-                if (!File.Exists(autoListPath))
-                {
-                    File.WriteAllText(autoListPath, "", Encoding.UTF8);
-                }
-            } 
-            catch { }
-            
-            var binPath = Path.Combine(root, "bin") + "\\";
-            args += $" --new --filter-tcp=80,443 --hostlist-auto=\"{autoListPath}\" --dpi-desync=multisplit --dpi-desync-split-seqovl=568 --dpi-desync-split-pos=1 --dpi-desync-split-seqovl-pattern=\"{binPath}tls_clienthello_4pda_to.bin\"";
-            args += $" --new --filter-udp=443 --hostlist-auto=\"{autoListPath}\" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic=\"{binPath}quic_initial_www_google_com.bin\"";
+            ServiceStagingManager.CleanupServiceDirectory();
+            return LocalizationService.T(
+                "Ошибка разбора параметров выбранного пресета для службы.",
+                "Failed to parse selected preset arguments for service.");
         }
 
-        var customArgs = settings.CustomWinwsArgs;
-        if (!string.IsNullOrWhiteSpace(customArgs))
+        if (!ServiceStagingManager.VerifyServiceIntegrity(serviceRoot, out var preCreateErr))
         {
-            args += " " + customArgs.Trim();
+            ServiceStagingManager.CleanupServiceDirectory();
+            Log($"[SERVICE ERROR] Нарушена целостность файлов перед созданием службы: {preCreateErr}");
+            return LocalizationService.T(
+                $"Ошибка целостности файлов службы: {preCreateErr}",
+                $"Service file integrity check failed: {preCreateErr}");
         }
 
         var binaryPathWithArgs = $"\"{winwsPath}\" {args}";
+        Log($"[SERVICE] Установка службы Windows zapret ({winwsPath}): {binaryPathWithArgs}");
 
-        Log($"[SERVICE] Установка службы C# Win32 API: {binaryPathWithArgs}");
-        
         bool created = Win32ServiceManager.CreateWinwsService(
             "zapret",
             "zapret",
@@ -343,14 +361,22 @@ public static class ZapretService
 
         if (!created)
         {
-            // Fallback for elevated execution if running non-admin GUI
-            var binPathArg = $"\"\\\"{winwsPath}\\\" {args}\"";
-            var createResult = ExecuteCommand("sc.exe", $"create zapret binPath= {binPathArg} DisplayName= \"zapret\" start= auto");
+            var escaped = binaryPathWithArgs.Replace("\"", "\\\"");
+            var createResult = ExecuteCommand("sc.exe", $"create zapret binPath= \"{escaped}\" DisplayName= \"zapret\" start= auto");
             created = createResult.Contains("SUCCESS", StringComparison.OrdinalIgnoreCase);
         }
 
         if (created)
         {
+            if (!ServiceStagingManager.VerifyServiceIntegrity(serviceRoot, out var preStartErr))
+            {
+                RemoveService();
+                Log($"[SERVICE ERROR] Повторная проверка целостности перед запуском не пройдена: {preStartErr}");
+                return LocalizationService.T(
+                    $"Ошибка целостности файлов службы перед запуском: {preStartErr}",
+                    $"Pre-start service integrity check failed: {preStartErr}");
+            }
+
             try
             {
                 using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"System\CurrentControlSet\Services\zapret", true);
@@ -371,22 +397,20 @@ public static class ZapretService
             {
                 ExecuteCommand("sc.exe", "start zapret");
             }
-            return "Служба успешно установлена и запущена.";
+            return LocalizationService.T("Служба успешно установлена и запущена.", "Service installed and started.");
         }
 
-        return "Ошибка при установке службы zapret.";
+        ServiceStagingManager.CleanupServiceDirectory();
+        return LocalizationService.T("Ошибка при установке службы zapret.", "Failed to install zapret service.");
     }
 
     public static string RemoveService()
     {
-        Log("[SERVICE] Остановка и удаление службы zapret через C# Win32 API...");
+        Log("[SERVICE] Остановка и удаление службы zapret...");
         Win32ServiceManager.RemoveWin32Service("zapret");
-
-        // Remove WinDivert service driver blocks
         Win32ServiceManager.RemoveWin32Service("WinDivert");
         Win32ServiceManager.RemoveWin32Service("WinDivert14");
 
-        // Fallback for non-admin shell if elevated removal is needed
         ExecuteCommand("sc.exe", "stop zapret");
         ExecuteCommand("sc.exe", "delete zapret");
         ExecuteCommand("sc.exe", "stop WinDivert");
@@ -395,7 +419,7 @@ public static class ZapretService
         ExecuteCommand("sc.exe", "delete WinDivert14");
 
         KillAllWinwsProcesses();
-
+        ServiceStagingManager.CleanupServiceDirectory();
         return "Служба zapret удалена.";
     }
 
@@ -421,13 +445,10 @@ public static class ZapretService
         }
     }
 
-    // ─── Missing CLI Parity Features ──────────────────────────────────────────
-
     public static void EnableTcpTimestamps()
     {
         try
         {
-            Log("[SERVICE] Проверка и включение TCP timestamps в реестре Windows...");
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"System\CurrentControlSet\Services\Tcpip\Parameters", true);
             if (key != null)
             {
@@ -435,11 +456,7 @@ public static class ZapretService
                 if (val == null || Convert.ToInt32(val) != 1)
                 {
                     key.SetValue("Tcp1323Opts", 1, Microsoft.Win32.RegistryValueKind.DWord);
-                    Log("[SERVICE] TCP Timestamps успешно включены в реестре (Tcp1323Opts = 1).");
-                }
-                else
-                {
-                    Log("[SERVICE] TCP Timestamps уже включены в системе.");
+                    Log("[SERVICE] TCP Timestamps включены в реестре (Tcp1323Opts = 1).");
                 }
             }
         }
@@ -450,38 +467,125 @@ public static class ZapretService
         }
     }
 
+    private static HttpClient CreatePinnedHttpClient(TimeSpan timeout)
+    {
+        var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        };
+        var client = new HttpClient(handler)
+        {
+            Timeout = timeout
+        };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.0.0");
+        return client;
+    }
+
+    private static bool VerifySha256(byte[] data, string expectedHex)
+    {
+        byte[] actualHash = SHA256.HashData(data);
+        byte[] expectedBytes = Convert.FromHexString(expectedHex);
+        return CryptographicOperations.FixedTimeEquals(actualHash, expectedBytes);
+    }
+
+    private static bool ValidateIpsetContent(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return false;
+
+        int entryCount = 0;
+        foreach (var raw in content.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+        {
+            var line = raw.Trim();
+            if (string.IsNullOrEmpty(line) || line.StartsWith('#')) continue;
+
+            int slash = line.IndexOf('/');
+            string ipPart = slash >= 0 ? line.Substring(0, slash) : line;
+            if (!IPAddress.TryParse(ipPart, out var addr)) return false;
+
+            if (slash >= 0)
+            {
+                if (!int.TryParse(line.Substring(slash + 1), out int prefix)) return false;
+                int maxPrefix = addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? 128 : 32;
+                if (prefix < 0 || prefix > maxPrefix) return false;
+            }
+
+            entryCount++;
+        }
+
+        return entryCount > 0;
+    }
+
+    private static bool ValidateHostsContent(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return false;
+
+        int entryCount = 0;
+        foreach (var raw in content.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+        {
+            var line = raw.Trim();
+            if (string.IsNullOrEmpty(line) || line.StartsWith('#')) continue;
+
+            var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) return false;
+            if (!IPAddress.TryParse(parts[0], out _)) return false;
+
+            for (int i = 1; i < parts.Length; i++)
+            {
+                var host = parts[i];
+                if (!Regex.IsMatch(host, @"^[A-Za-z0-9]([A-Za-z0-9\-\.]{0,251}[A-Za-z0-9])?$"))
+                    return false;
+            }
+
+            entryCount++;
+        }
+
+        return entryCount > 0;
+    }
+
     public static async Task<bool> UpdateIpsetListAsync()
     {
         var ipsetFile = Path.Combine(FindListsDirectory(), "ipset-all.txt");
         var backupFile = ipsetFile + ".backup";
-        var url = "https://raw.githubusercontent.com/joycecurcirt539-dot/zapret-mirrly-gui/refs/heads/main/.service/ipset-service.txt";
-        
+        string url = $"https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/{PinnedFlowsealCommit}/.service/ipset-service.txt";
+
         try
         {
-            Log("[SERVICE] Скачивание ipset-all.txt с сервера обновлений...");
-            using var client = new System.Net.Http.HttpClient();
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+            Log($"[SERVICE] Скачивание ipset-all.txt (commit {PinnedFlowsealCommit[..8]})...");
+            using var client = CreatePinnedHttpClient(TimeSpan.FromSeconds(12));
             var response = await client.GetAsync(url);
             if (response.IsSuccessStatusCode)
             {
-                var content = await response.Content.ReadAsStringAsync();
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                if (!VerifySha256(bytes, ExpectedIpsetSha256))
+                {
+                    Log("[SERVICE ERROR] Нарушена контрольная сумма SHA-256 файла ipset-service.txt. Запись отменена.");
+                    return false;
+                }
+
+                var content = Encoding.UTF8.GetString(bytes);
+                if (!ValidateIpsetContent(content))
+                {
+                    Log("[SERVICE ERROR] Формат загруженного ipset-service.txt не прошёл валидацию.");
+                    return false;
+                }
+
                 Directory.CreateDirectory(Path.GetDirectoryName(ipsetFile)!);
                 await File.WriteAllTextAsync(ipsetFile, content, Encoding.UTF8);
-                
-                // Also update backup file
+
                 if (File.Exists(backupFile)) File.Delete(backupFile);
                 File.Copy(ipsetFile, backupFile);
-                
-                Log("[SERVICE] Список ipset-all.txt успешно обновлен с удаленного сервера.");
+                ServiceStagingManager.SyncListsIfServiceInstalled();
+
+                Log("[SERVICE] Список ipset-all.txt успешно проверен (SHA-256) и обновлен.");
                 return true;
             }
             else
             {
-                Log($"[SERVICE ERROR] Ошибка при скачивании ipset (HTTP {(int)response.StatusCode}). Пробуем восстановить из локальной копии...");
+                Log($"[SERVICE ERROR] Ошибка скачивания ipset (HTTP {(int)response.StatusCode}). Пробуем резервную копию...");
                 if (File.Exists(backupFile))
                 {
                     File.Copy(backupFile, ipsetFile, overwrite: true);
-                    Log("[SERVICE] Список ipset-all.txt восстановлен из локального резервного файла (backup).");
+                    ServiceStagingManager.SyncListsIfServiceInstalled();
                     return true;
                 }
                 return false;
@@ -489,11 +593,11 @@ public static class ZapretService
         }
         catch (Exception ex)
         {
-            Log($"[SERVICE ERROR] Ошибка сети при обновлении ipset: {ex.Message}. Пробуем восстановить из локальной копии...");
+            Log($"[SERVICE ERROR] Ошибка сети при обновлении ipset: {ex.Message}. Пробуем резервную копию...");
             if (File.Exists(backupFile))
             {
                 File.Copy(backupFile, ipsetFile, overwrite: true);
-                Log("[SERVICE] Список ipset-all.txt восстановлен из локального резервного файла (backup).");
+                ServiceStagingManager.SyncListsIfServiceInstalled();
                 return true;
             }
             return false;
@@ -503,70 +607,72 @@ public static class ZapretService
     public static async Task<(bool NeedsUpdate, string CurrentStatus, string? DownloadedContent)> CheckHostsStatusAsync()
     {
         var hostsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
-        var url = "https://raw.githubusercontent.com/joycecurcirt539-dot/zapret-mirrly-gui/refs/heads/main/.service/hosts";
+        string url = $"https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/{PinnedFlowsealCommit}/.service/hosts";
 
         try
         {
             if (!File.Exists(hostsFile))
-            {
-                return (true, "Файл hosts не найден", null);
-            }
+                return (true, LocalizationService.T("Файл hosts не найден", "hosts file not found"), null);
 
-            string remoteContent = "";
+            string? remoteContent = null;
+            bool hashMismatch = false;
             try
             {
-                using var client = new System.Net.Http.HttpClient();
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+                using var client = CreatePinnedHttpClient(TimeSpan.FromSeconds(10));
                 var response = await client.GetAsync(url);
                 if (response.IsSuccessStatusCode)
                 {
-                    remoteContent = await response.Content.ReadAsStringAsync();
+                    var bytes = await response.Content.ReadAsByteArrayAsync();
+                    if (VerifySha256(bytes, ExpectedHostsSha256))
+                    {
+                        var candidate = Encoding.UTF8.GetString(bytes);
+                        if (ValidateHostsContent(candidate))
+                            remoteContent = candidate;
+                    }
+                    else
+                    {
+                        hashMismatch = true;
+                        Log("[SERVICE ERROR] Ошибка проверки SHA-256 эталонного файла hosts Flowseal.");
+                    }
                 }
             }
             catch { }
 
-            // If empty (e.g. download failed or 404), use clean comment headers
-            if (string.IsNullOrEmpty(remoteContent))
-            {
-                remoteContent = "\r\n# zapret-discord-youtube start\r\n# zapret-discord-youtube end\r\n";
-            }
-
-            var remoteLines = remoteContent.Split(new[] { "\r\n", "\n" }, System.StringSplitOptions.RemoveEmptyEntries)
-                                           .Select(l => l.Trim())
-                                           .Where(l => !string.IsNullOrEmpty(l))
-                                           .ToList();
-
-            if (remoteLines.Count == 0)
-            {
-                return (false, "Файл hosts чист", remoteContent);
-            }
-
-            var firstLine = remoteLines.First();
-            var lastLine = remoteLines.Last();
+            if (hashMismatch)
+                return (false, LocalizationService.T("Ошибка проверки SHA-256 эталонного hosts Flowseal", "Flowseal hosts SHA-256 verification failed"), null);
 
             var localContent = await File.ReadAllTextAsync(hostsFile, Encoding.UTF8);
 
-            // Check if there are rogue/stale Discord entries in hosts breaking voice calls
-            if (localContent.Contains("discord", StringComparison.OrdinalIgnoreCase))
+            // Flowseal v2.0.0 checks for stale youtube.com / youtu.be entries in hosts
+            if (localContent.Contains("youtube.com", StringComparison.OrdinalIgnoreCase) ||
+                localContent.Contains("youtu.be", StringComparison.OrdinalIgnoreCase))
             {
-                return (true, "Внимание: в hosts найдены записи Discord, блокирующие звонки!", remoteContent);
+                return (true, LocalizationService.T("В hosts обнаружены записи youtube.com/youtu.be, которые могут нарушать работу YouTube", "youtube.com/youtu.be entries found in hosts; may break YouTube"), remoteContent);
             }
 
-            bool hasFirst = localContent.Contains(firstLine, StringComparison.OrdinalIgnoreCase);
-            bool hasLast = localContent.Contains(lastLine, StringComparison.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(remoteContent))
+            {
+                return (false, LocalizationService.T("Не удалось загрузить эталонный hosts из Flowseal (проверка локально)", "Could not download Flowseal reference hosts (checked locally)"), null);
+            }
 
-            if (hasFirst && hasLast)
-            {
-                return (false, "Файл hosts в актуальном состоянии", remoteContent);
-            }
-            else
-            {
-                return (true, "В файле hosts отсутствуют записи обхода", remoteContent);
-            }
+            var remoteLines = remoteContent.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l.Trim())
+                .Where(l => !string.IsNullOrEmpty(l))
+                .ToList();
+
+            if (remoteLines.Count == 0)
+                return (false, LocalizationService.T("Файл hosts актуален", "hosts file is up to date"), remoteContent);
+
+            bool hasFirst = localContent.Contains(remoteLines.First(), StringComparison.OrdinalIgnoreCase);
+            bool hasLast = localContent.Contains(remoteLines.Last(), StringComparison.OrdinalIgnoreCase);
+
+            return (hasFirst && hasLast)
+                ? (false, LocalizationService.T("Файл hosts в актуальном состоянии (Flowseal)", "hosts file is up to date (Flowseal)"), remoteContent)
+                : (true, LocalizationService.T("Требуется обновление записей hosts из Flowseal", "Flowseal hosts entries update recommended"), remoteContent);
         }
         catch (Exception ex)
         {
-            return (false, $"Ошибка проверки hosts: {ex.Message}", null);
+            return (false, LocalizationService.T($"Ошибка проверки hosts: {ex.Message}", $"hosts check error: {ex.Message}"), null);
         }
     }
 
@@ -575,21 +681,23 @@ public static class ZapretService
         var hostsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
         try
         {
-            Log("[SERVICE] Очистка файла hosts от сторонних записей Discord...");
+            Log("[SERVICE] Очистка файла hosts от устаревших записей Discord/YouTube...");
             if (!File.Exists(hostsFile)) return (true, 0);
 
             var localContent = await File.ReadAllTextAsync(hostsFile, Encoding.UTF8);
             var lines = localContent.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
-            
-            var cleanLines = lines.Where(l => 
+
+            var cleanLines = lines.Where(l =>
                 !l.Contains("discord", StringComparison.OrdinalIgnoreCase) &&
+                !l.Contains("youtube.com", StringComparison.OrdinalIgnoreCase) &&
+                !l.Contains("youtu.be", StringComparison.OrdinalIgnoreCase) &&
                 !l.Contains("zapret-tracker", StringComparison.OrdinalIgnoreCase)
             ).ToList();
 
             int removed = lines.Length - cleanLines.Count;
             if (removed <= 0)
             {
-                Log("[SERVICE] В файле hosts нет записей Discord для удаления.");
+                Log("[SERVICE] В файле hosts нет конфликтующих записей.");
                 return (true, 0);
             }
 
@@ -600,7 +708,7 @@ public static class ZapretService
             var res = RunElevated("cmd.exe", arguments);
 
             try { File.Delete(tempFile); } catch { }
-            Log($"[SERVICE] Удалено {removed} записей Discord из hosts. Результат: {res}");
+            Log($"[SERVICE] Удалено {removed} записей из hosts. Результат: {res}");
             return (true, removed);
         }
         catch (Exception ex)
@@ -613,34 +721,49 @@ public static class ZapretService
     public static async Task<bool> ApplyHostsUpdateAsync(string? content)
     {
         var hostsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
-        
+
         try
         {
             Log("[SERVICE] Обновление файла hosts...");
 
-            if (string.IsNullOrEmpty(content))
+            if (string.IsNullOrWhiteSpace(content))
             {
-                content = "\r\n# zapret-discord-youtube start\r\n# zapret-discord-youtube end\r\n";
+                Log("[SERVICE ERROR] Отклонена попытка записи пустого содержимого hosts.");
+                return false;
             }
 
-            var tempFile = Path.GetTempFileName();
+            var rawBytes = Encoding.UTF8.GetBytes(content);
+            if (!VerifySha256(rawBytes, ExpectedHostsSha256) || !ValidateHostsContent(content))
+            {
+                Log("[SERVICE ERROR] Отклонена запись hosts: не пройдена проверка SHA-256 или формата.");
+                return false;
+            }
+
             var localContent = File.Exists(hostsFile) ? await File.ReadAllTextAsync(hostsFile, Encoding.UTF8) : "";
-            
-            // Strip any existing zapret section
+
             var pattern = @"#\s*zapret-discord-youtube\s*start.*#\s*zapret-discord-youtube\s*end";
-            var cleanContent = System.Text.RegularExpressions.Regex.Replace(localContent, pattern, "", 
-                System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+            var cleanContent = Regex.Replace(localContent, pattern, "", RegexOptions.Singleline | RegexOptions.IgnoreCase).Trim();
 
-            var newHostsContent = cleanContent + "\r\n\r\n" + content.Trim() + "\r\n";
-            await File.WriteAllTextAsync(tempFile, newHostsContent, Encoding.UTF8);
+            var managedBlock = "# zapret-discord-youtube start\r\n" + content.Trim() + "\r\n# zapret-discord-youtube end";
+            var newHostsContent = string.IsNullOrEmpty(cleanContent)
+                ? managedBlock + "\r\n"
+                : cleanContent + "\r\n\r\n" + managedBlock + "\r\n";
 
-            // Copy to hosts file using elevated command
-            var arguments = $"/c copy /y \"{tempFile}\" \"{hostsFile}\"";
-            var res = RunElevated("cmd.exe", arguments);
-            
-            try { File.Delete(tempFile); } catch { }
+            try
+            {
+                await File.WriteAllTextAsync(hostsFile, newHostsContent, Encoding.UTF8);
+                ExecuteCommand("ipconfig.exe", "/flushdns");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                var tempFile = Path.GetTempFileName();
+                await File.WriteAllTextAsync(tempFile, newHostsContent, Encoding.UTF8);
+                var arguments = $"/c copy /y \"{tempFile}\" \"{hostsFile}\" & ipconfig /flushdns";
+                RunElevated("cmd.exe", arguments);
+                try { File.Delete(tempFile); } catch { }
+            }
 
-            Log($"[SERVICE] Результат обновления hosts: {res}");
+            Log("[SERVICE] Файл hosts обновлён после проверки SHA-256.");
             return true;
         }
         catch (Exception ex)
@@ -652,42 +775,46 @@ public static class ZapretService
 
     public static async Task<(bool UpdateAvailable, string CurrentVersion, string LatestVersion, string DownloadUrl, string StatusText)> CheckForUpdatesAsync()
     {
-        const string currentVersion = "1.9.9d";
-        const string fallbackUrl = "https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/";
-        const string versionUrl = "https://raw.githubusercontent.com/joycecurcirt539-dot/zapret-mirrly-gui/main/.service/version.txt";
+        string currentVersion = GetLocalZapretVersion();
+        const string fallbackUrl = "https://github.com/Flowseal/zapret-discord-youtube/releases/latest";
+        const string latestReleaseApiUrl = "https://api.github.com/repos/Flowseal/zapret-discord-youtube/releases/latest";
 
         try
         {
-            using var client = new System.Net.Http.HttpClient();
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-            var response = await client.GetAsync(versionUrl);
-            
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            {
-                return (false, currentVersion, currentVersion, fallbackUrl, "Репозиторий обновлений временно недоступен. Дополнительных обновлений не найдено.");
-            }
+            using var client = CreatePinnedHttpClient(TimeSpan.FromSeconds(8));
+            var response = await client.GetAsync(latestReleaseApiUrl);
 
             if (!response.IsSuccessStatusCode)
             {
-                return (false, currentVersion, currentVersion, fallbackUrl, $"Ошибка при соединении с сервером обновлений: {(int)response.StatusCode}");
+                return (false, currentVersion, currentVersion, fallbackUrl, LocalizationService.T($"Ошибка проверки версии ядра: HTTP {(int)response.StatusCode}", $"Core version check failed: HTTP {(int)response.StatusCode}"));
             }
 
-            var latestVersion = (await response.Content.ReadAsStringAsync()).Trim();
+            var json = await response.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            var latestVersion = root.TryGetProperty("tag_name", out var tagProp)
+                ? (tagProp.GetString() ?? "").Trim()
+                : "";
+            var releaseUrl = root.TryGetProperty("html_url", out var urlProp)
+                ? (urlProp.GetString() ?? "").Trim()
+                : fallbackUrl;
+
             if (string.IsNullOrEmpty(latestVersion))
             {
-                return (false, currentVersion, currentVersion, fallbackUrl, "Получен пустой ответ от сервера обновлений.");
+                return (false, currentVersion, currentVersion, fallbackUrl, LocalizationService.T("Получен пустой ответ от GitHub Releases.", "Empty response from GitHub Releases."));
             }
 
-            if (latestVersion != currentVersion)
+            if (AppUpdateService.IsNewerVersion(currentVersion, latestVersion))
             {
-                return (true, currentVersion, latestVersion, "https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases/latest", $"Доступна новая версия: {latestVersion}");
+                return (true, currentVersion, latestVersion, releaseUrl, LocalizationService.T($"Доступна новая версия Flowseal: {latestVersion}", $"New Flowseal version available: {latestVersion}"));
             }
 
-            return (false, currentVersion, currentVersion, fallbackUrl, "Вы используете последнюю версию программы.");
+            return (false, currentVersion, currentVersion, fallbackUrl, LocalizationService.T($"Установлена актуальная версия Flowseal ({currentVersion}).", $"Flowseal is up to date ({currentVersion})."));
         }
         catch (Exception ex)
         {
-            return (false, currentVersion, currentVersion, fallbackUrl, $"Не удалось проверить обновления: {ex.Message}");
+            return (false, currentVersion, currentVersion, fallbackUrl, LocalizationService.T($"Не удалось проверить обновления Flowseal: {ex.Message}", $"Failed to check Flowseal updates: {ex.Message}"));
         }
     }
 }

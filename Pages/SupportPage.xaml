@@ -4,582 +4,213 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:services="using:ZapretMirrlyGUI.Services"
     mc:Ignorable="d"
     NavigationCacheMode="Required"
     Loaded="Page_Loaded">
 
-    <!-- ══════════ ANIMATION RESOURCES ══════════ -->
-    <Page.Resources>
-        <!-- Ring spin: 360° in 5 seconds, forever -->
-        <Storyboard x:Name="QrSpinStoryboard" RepeatBehavior="Forever">
-            <DoubleAnimation
-                Storyboard.TargetName="QrSpinTransform"
-                Storyboard.TargetProperty="Angle"
-                From="0" To="360"
-                Duration="0:0:5" />
-        </Storyboard>
-
-        <!-- Outer glow pulse: breathes in/out, SineEase, 2 sec -->
-        <Storyboard x:Name="QrGlowStoryboard" RepeatBehavior="Forever" AutoReverse="True">
-            <DoubleAnimation
-                Storyboard.TargetName="QrOuterGlow"
-                Storyboard.TargetProperty="Opacity"
-                From="0.0" To="0.65"
-                Duration="0:0:2">
-                <DoubleAnimation.EasingFunction>
-                    <SineEase EasingMode="EaseInOut" />
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-        </Storyboard>
-
-
-    </Page.Resources>
-
-    <Page.Transitions>
-        <TransitionCollection>
-            <NavigationThemeTransition />
-        </TransitionCollection>
-    </Page.Transitions>
-
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Padding="{StaticResource PagePadding}">
+        <Grid Padding="{StaticResource PagePadding}" RowSpacing="18">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- ══════════════════════ HEADER ══════════════════════ -->
-            <StackPanel Grid.Row="0" x:Name="SupportHeaderPanel" Spacing="4" Margin="0,0,0,22">
-                <TextBlock Text="Поддержать автора" Style="{StaticResource PremiumPageTitleStyle}" FontSize="24" Foreground="{ThemeResource TitleTextGradientBrush}" />
-                <TextBlock Text="Zapret Mirrly GUI — часть экосистемы Mirrly" Style="{StaticResource PremiumSubtitleStyle}" FontSize="12" />
+            <!-- Header -->
+            <StackPanel Grid.Row="0" x:Name="SupportHeaderPanel" Spacing="2">
+                <TextBlock Text="О проекте и поддержка" Style="{StaticResource PremiumPageTitleStyle}" />
+                <TextBlock Text="Ключевые компоненты и авторы экосистемы Mirrly" Style="{StaticResource PremiumSubtitleStyle}" />
             </StackPanel>
 
-            <!-- ══════════════════════ MAIN 2-COLUMN LAYOUT ══════════════════════ -->
-            <Grid Grid.Row="1" ColumnSpacing="22">
+            <!-- Main 2-Column Layout -->
+            <Grid Grid.Row="1" ColumnSpacing="20">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="300" />
+                    <ColumnDefinition Width="280" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <!-- ─────────────── LEFT: QR HERO ─────────────── -->
-                <Border Grid.Column="0" x:Name="SupportQrHeroCard" Style="{StaticResource GlassCardStyle}" Padding="0" VerticalAlignment="Top">
-                    <StackPanel Padding="24,24,24,28" Spacing="18" HorizontalAlignment="Center">
-
-                        <!-- Donate badge -->
-                        <Border BorderBrush="{ThemeResource BrandElectricBrush}" BorderThickness="1"
-                                CornerRadius="{StaticResource ControlCornerRadius}"
-                                Padding="12,5" HorizontalAlignment="Center">
-                            <TextBlock Text="Поддержать разработчика"
-                                       Style="{StaticResource MirrlyTextSmallStyle}"
-                                       FontWeight="SemiBold" HorizontalAlignment="Center" />
-                        </Border>
-
-                        <!-- ═══ Animated QR Container ═══ -->
-                        <Grid Width="258" Height="258" HorizontalAlignment="Center">
-
-                            <!-- Layer 1: Outer pulsing glow -->
-                            <Border x:Name="QrOuterGlow"
-                                    Width="258" Height="258"
-                                    CornerRadius="24"
-                                    Opacity="0">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#70D19A66" Offset="0.0" />
-                                        <GradientStop Color="#30A79A83" Offset="0.55" />
-                                        <GradientStop Color="Transparent" Offset="1.0" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-
-                            <!-- Layer 2: Spinning gradient ring -->
-                            <Border Width="250" Height="250"
-                                    CornerRadius="20"
-                                    BorderThickness="2.5"
-                                    Background="Transparent"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
-                                <Border.BorderBrush>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#D19A66" Offset="0.0" />
-                                        <GradientStop Color="Transparent" Offset="0.32" />
-                                        <GradientStop Color="Transparent" Offset="0.68" />
-                                        <GradientStop Color="#A79A83" Offset="1.0" />
-                                    </LinearGradientBrush>
-                                </Border.BorderBrush>
-                                <Border.RenderTransform>
-                                    <RotateTransform x:Name="QrSpinTransform" CenterX="125" CenterY="125" />
-                                </Border.RenderTransform>
-                            </Border>
-
-                            <!-- Layer 3: White QR card (opaque, on top) -->
-                            <Border Width="240" Height="240"
-                                    Background="White"
-                                    CornerRadius="16"
-                                    Padding="10"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
-                                <Image x:Name="QrCodeImage"
-                                       Width="220" Height="220"
-                                       Stretch="Uniform" />
-                            </Border>
-
-
-                        </Grid>
-
-                        <!-- Donate text + button -->
-                        <StackPanel Spacing="10" HorizontalAlignment="Center">
-                            <TextBlock Text="Поддержать через daLink"
-                                       Style="{StaticResource MirrlyTextLargeStyle}"
-                                       HorizontalAlignment="Center" />
-                            <TextBlock Text="Отсканируй QR камерой телефона или нажми кнопку, чтобы открыть страницу доната в браузере. Каждое пожертвование помогает развивать экосистему Mirrly."
-                                       Style="{StaticResource MirrlyTextSmallStyle}"
-                                       Opacity="0.7" TextWrapping="Wrap"
-                                       HorizontalAlignment="Center"
-                                       TextAlignment="Center" />
+                <!-- Left: Clean QR Card -->
+                <Border Grid.Column="0" x:Name="SupportQrHeroCard" Style="{StaticResource GlassCardStyle}" Padding="20" VerticalAlignment="Top">
+                    <StackPanel Spacing="14" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="2" HorizontalAlignment="Center">
+                            <TextBlock Text="ПОДДЕРЖАТЬ РАЗРАБОТЧИКА" Style="{StaticResource SectionEyebrowStyle}" HorizontalAlignment="Center" />
+                            <TextBlock Text="CloudTips" Style="{StaticResource MirrlyTextLargeStyle}" HorizontalAlignment="Center" />
+                            <TextBlock Text="СБП и Mir Pay" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
                         </StackPanel>
 
-                        <Button Tag="https://dalink.to/cartneyzix"
-                                Click="DonateButton_Click"
-                                Style="{StaticResource PremiumAccentButtonStyle}"
-                                HorizontalAlignment="Center"
-                                MinWidth="200" Padding="22,12">
-                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                                <FontIcon Glyph="&#xEB52;" Foreground="#FF4D6D" FontSize="14" VerticalAlignment="Center" />
-                                <TextBlock Text="Поддержать" VerticalAlignment="Center" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
+                        <Border Width="220" Height="220" Background="#FCFAF7" BorderBrush="{ThemeResource BrandAlphaBorder}" BorderThickness="1" CornerRadius="12" Padding="8" HorizontalAlignment="Center">
+                            <Image x:Name="QrCodeImage" Width="204" Height="204" Stretch="Uniform" />
+                        </Border>
 
-                        <TextBlock Text="Донат идёт разработчику Zapret Mirrly GUI — графической оболочки для zapret-discord-youtube."
+                        <TextBlock Text="Отсканируйте QR-код камерой или откройте страницу оплаты."
                                    Style="{StaticResource MirrlyTextSmallStyle}"
-                                   Opacity="0.45" TextWrapping="Wrap"
-                                   HorizontalAlignment="Center"
-                                   TextAlignment="Center"
-                                   FontSize="10" />
+                                   TextAlignment="Center" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Button Grid.Column="0"
+                                    Tag="https://pay.cloudtips.ru/p/e8c24aee"
+                                    Click="DonateButton_Click"
+                                    services:MotionBehavior.PressScale="True"
+                                    Style="{StaticResource PremiumAccentButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Height="38">
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                    <FontIcon Glyph="&#xEB52;" FontSize="13" VerticalAlignment="Center" />
+                                    <TextBlock Text="Открыть CloudTips" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Grid.Column="1"
+                                    x:Name="CopyDonateLinkButton"
+                                    Click="CopyDonateLinkButton_Click"
+                                    services:MotionBehavior.PressScale="True"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Width="38"
+                                    Height="38"
+                                    Padding="0"
+                                    ToolTipService.ToolTip="Скопировать ссылку CloudTips">
+                                <FontIcon x:Name="CopyDonateIcon" Glyph="&#xE8C8;" FontSize="13" />
+                            </Button>
+                        </Grid>
+
+                        <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                            <HyperlinkButton Content="Яндекс Чаевые" NavigateUri="https://tips.yandex.ru/guest/payment/3754149" Padding="4,2" FontSize="12" />
+                            <TextBlock Text="·" Style="{StaticResource MirrlyTextSmallStyle}" VerticalAlignment="Center" />
+                            <HyperlinkButton Content="DaLink" NavigateUri="https://dalink.to/cartneyzix" Padding="4,2" FontSize="12" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- ─────────────── RIGHT: Legends + Ecosystem ─────────────── -->
-                <StackPanel Grid.Column="1" x:Name="SupportRightColumn" Spacing="20">
-                    <StackPanel.ChildrenTransitions>
-                        <TransitionCollection>
-                            <EntranceThemeTransition IsStaggeringEnabled="True" FromVerticalOffset="25" />
-                        </TransitionCollection>
-                    </StackPanel.ChildrenTransitions>
+                <!-- Right: Core Technologies + Mirrly Ecosystem -->
+                <StackPanel Grid.Column="1" x:Name="SupportRightColumn" Spacing="16">
+                    <!-- Section 1: Core Stack -->
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="ОСНОВА СТЕКА" Style="{StaticResource SectionEyebrowStyle}" />
 
-                    <!-- ── Section: Сердце проекта ── -->
-                    <StackPanel Spacing="12">
-                        <StackPanel Spacing="3">
-                            <TextBlock Text="Сердце проекта" Style="{StaticResource MirrlyTextLargeStyle}" />
-                            <TextBlock Text="Этот инструмент не существовал бы без этих разработчиков."
-                                       Style="{StaticResource MirrlyTextMediumStyle}" Opacity="0.6" />
-                        </StackPanel>
-
-                        <!-- 2×2 Legend grid -->
-                        <Grid ColumnSpacing="12" RowSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <!-- ■ Flowseal / zapret-discord-youtube  (AMBER) -->
-                            <Border Grid.Column="0" Grid.Row="0"
-                                    CornerRadius="{StaticResource CardCornerRadius}"
-                                    Padding="16" BorderThickness="1.5"
-                                    Background="#07D19A66">
-                                <Border.BorderBrush>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#8C663D" Offset="0.0" />
-                                        <GradientStop Color="#3A3530" Offset="1.0" />
-                                    </LinearGradientBrush>
-                                </Border.BorderBrush>
-                                <StackPanel Spacing="10">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <!-- Flowseal: щит с молнией — защита, bypass из коробки -->
-                                        <Border Width="40" Height="40" CornerRadius="12"
-                                                Background="#1CD19A66" BorderBrush="#65D19A66" BorderThickness="1.5">
-                                            <Viewbox Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <!-- Щит -->
-                                                    <Path Data="M12 2 L20 5.5 L20 12 Q20 17.5 12 22 Q4 17.5 4 12 L4 5.5 Z"
-                                                          Stroke="#D19A66" StrokeThickness="1.6" Fill="#18D19A66"
-                                                          StrokeLineJoin="Round" />
-                                                    <!-- Молния внутри -->
-                                                    <Path Data="M13.5 7 L10 13 L13 13 L10.5 19 L16 12 L12.5 12 Z"
-                                                          Fill="#D19A66" Stroke="#D19A66" StrokeThickness="0.3"
-                                                          StrokeLineJoin="Round" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="3" VerticalAlignment="Center">
-                                            <TextBlock Text="Flowseal" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <Border CornerRadius="4" Padding="6,2" Background="#22D19A66" HorizontalAlignment="Left">
-                                                <TextBlock Text="Легенда" FontSize="9" FontWeight="Bold" Foreground="#D19A66" />
-                                            </Border>
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock
-                                        Text="zapret-discord-youtube — готовое решение «из коробки»: скачал, запустил, работает. Discord, YouTube — без VPN, без серверов, без регистрации. Именно на его сборке работает Zapret Mirrly GUI."
-                                        Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.82" TextWrapping="Wrap" />
-                                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2,0,0">
-                                        <HyperlinkButton Content="github.com/Flowseal" NavigateUri="https://github.com/Flowseal" Padding="0" />
-                                        <HyperlinkButton Content="zapret-discord-youtube" NavigateUri="https://github.com/Flowseal/zapret-discord-youtube" Padding="0" />
-                                        <HyperlinkButton Content="SourceForge" NavigateUri="https://sourceforge.net/projects/zapret-discord-youtube/" Padding="0" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- ■ Flowseal / tg-ws-proxy  (SKY BLUE) -->
-                            <Border Grid.Column="1" Grid.Row="0"
-                                    CornerRadius="{StaticResource CardCornerRadius}"
-                                    Padding="16" BorderThickness="1.5"
-                                    Background="#076B9FCC">
-                                <Border.BorderBrush>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#4A7FA8" Offset="0.0" />
-                                        <GradientStop Color="#253540" Offset="1.0" />
-                                    </LinearGradientBrush>
-                                </Border.BorderBrush>
-                                <StackPanel Spacing="10">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <!-- tg-ws-proxy: самолётик (Telegram) + волны WebSocket -->
-                                        <Border Width="40" Height="40" CornerRadius="12"
-                                                Background="#1C6B9FCC" BorderBrush="#656B9FCC" BorderThickness="1.5">
-                                            <Viewbox Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <!-- Бумажный самолётик -->
-                                                    <Path Data="M2 12 L22 4 L15 20 L11 14 Z"
-                                                          Stroke="#6B9FCC" StrokeThickness="1.5" Fill="#1C6B9FCC"
-                                                          StrokeLineJoin="Round" />
-                                                    <Line X1="11" Y1="14" X2="15" Y2="10" Stroke="#6B9FCC" StrokeThickness="1.3" />
-                                                    <!-- Волны справа-снизу -->
-                                                    <Path Data="M16 18 Q17.5 16.5 16 15" Stroke="#6B9FCC" StrokeThickness="1.3" Fill="Transparent"
-                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.8" />
-                                                    <Path Data="M17.5 19.5 Q20 17 17.5 14" Stroke="#6B9FCC" StrokeThickness="1.3" Fill="Transparent"
-                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.5" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="3" VerticalAlignment="Center">
-                                            <TextBlock Text="Flowseal / tg-ws-proxy" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <Border CornerRadius="4" Padding="6,2" Background="#226B9FCC" HorizontalAlignment="Left">
-                                                <TextBlock Text="Разработка" FontSize="9" FontWeight="Bold" Foreground="#6B9FCC" />
-                                            </Border>
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock
-                                        Text="Отдельный проект Flowseal — локальный MTProto-прокси для Telegram. Перенаправляет трафик через WebSocket, обходя ограничения провайдеров без сторонних серверов и VPN."
-                                        Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.82" TextWrapping="Wrap" />
-                                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2,0,0">
-                                        <HyperlinkButton Content="github.com/Flowseal/tg-ws-proxy" NavigateUri="https://github.com/Flowseal/tg-ws-proxy" Padding="0" />
-                                        <HyperlinkButton Content="SourceForge" NavigateUri="https://sourceforge.net/projects/tg-ws-proxy/" Padding="0" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- ■ bol-van / zapret  (SAGE TEAL) -->
-                            <Border Grid.Column="0" Grid.Row="1"
-                                    CornerRadius="{StaticResource CardCornerRadius}"
-                                    Padding="16" BorderThickness="1.5"
-                                    Background="#077BB89E">
-                                <Border.BorderBrush>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#4A8872" Offset="0.0" />
-                                        <GradientStop Color="#253530" Offset="1.0" />
-                                    </LinearGradientBrush>
-                                </Border.BorderBrush>
-                                <StackPanel Spacing="10">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <!-- bol-van: пакет данных, пробивающий стену DPI -->
-                                        <Border Width="40" Height="40" CornerRadius="12"
-                                                Background="#1C7BB89E" BorderBrush="#657BB89E" BorderThickness="1.5">
-                                            <Viewbox Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <!-- Стена (вертикальные линии) -->
-                                                    <Line X1="14" Y1="4" X2="14" Y2="10" Stroke="#7BB89E" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.55" />
-                                                    <Line X1="14" Y1="14" X2="14" Y2="20" Stroke="#7BB89E" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.55" />
-                                                    <!-- Пакет-стрела слева направо -->
-                                                    <Path Data="M2 10.5 L10 10.5 M2 13.5 L10 13.5 M7 8 L7 16"
-                                                          Stroke="#7BB89E" StrokeThickness="1.4" Fill="Transparent"
-                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                                    <!-- Стрела прорыва -->
-                                                    <Path Data="M10 12 L22 12 M18 8.5 L22 12 L18 15.5"
-                                                          Stroke="#7BB89E" StrokeThickness="1.6" Fill="Transparent"
-                                                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="3" VerticalAlignment="Center">
-                                            <TextBlock Text="bol-van / zapret" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <Border CornerRadius="4" Padding="6,2" Background="#227BB89E" HorizontalAlignment="Left">
-                                                <TextBlock Text="Легенда" FontSize="9" FontWeight="Bold" Foreground="#7BB89E" />
-                                            </Border>
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock
-                                        Text="Создатель оригинального движка zapret, на котором держится весь экосистемный стек обхода DPI в России. Его winws перехватывает пакеты через WinDivert и модифицирует заголовки, обходя алгоритмы провайдеров. Без bol-van не было бы ни zapret-discord-youtube, ни этого приложения."
-                                        Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.82" TextWrapping="Wrap" />
-                                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2,0,0">
-                                        <HyperlinkButton Content="github.com/bol-van/zapret" NavigateUri="https://github.com/bol-van/zapret" Padding="0" />
-                                        <HyperlinkButton Content="zapret2" NavigateUri="https://github.com/bol-van/zapret2" Padding="0" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- ■ basil00 / WinDivert  (SOFT PURPLE) -->
-                            <Border Grid.Column="1" Grid.Row="1"
-                                    CornerRadius="{StaticResource CardCornerRadius}"
-                                    Padding="16" BorderThickness="1.5"
-                                    Background="#079D8DD1">
-                                <Border.BorderBrush>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#7060B8" Offset="0.0" />
-                                        <GradientStop Color="#302840" Offset="1.0" />
-                                    </LinearGradientBrush>
-                                </Border.BorderBrush>
-                                <StackPanel Spacing="10">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <!-- basil00: воронка-фильтр — перехват пакетов на уровне ядра -->
-                                        <Border Width="40" Height="40" CornerRadius="12"
-                                                Background="#1C9D8DD1" BorderBrush="#659D8DD1" BorderThickness="1.5">
-                                            <Viewbox Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <!-- Воронка -->
-                                                    <Path Data="M3 5 L21 5 L14 13 L14 20 L10 18 L10 13 Z"
-                                                          Stroke="#9D8DD1" StrokeThickness="1.5" Fill="#159D8DD1"
-                                                          StrokeLineJoin="Round" />
-                                                    <!-- Пакеты сверху входят -->
-                                                    <Ellipse Canvas.Left="4" Canvas.Top="2" Width="4" Height="4"
-                                                             Fill="#9D8DD1" Opacity="0.7" />
-                                                    <Ellipse Canvas.Left="10" Canvas.Top="1.5" Width="4" Height="4"
-                                                             Fill="#9D8DD1" Opacity="0.85" />
-                                                    <Ellipse Canvas.Left="16" Canvas.Top="2" Width="4" Height="4"
-                                                             Fill="#9D8DD1" Opacity="0.7" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="3" VerticalAlignment="Center">
-                                            <TextBlock Text="basil00 / WinDivert" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <Border CornerRadius="4" Padding="6,2" Background="#229D8DD1" HorizontalAlignment="Left">
-                                                <TextBlock Text="Легенда" FontSize="9" FontWeight="Bold" Foreground="#9D8DD1" />
-                                            </Border>
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock
-                                        Text="Автор драйвера ядра и библиотеки WinDivert (Windows Packet Divert). WinDivert позволяет захватывать, фильтровать, изменять и повторно внедрять сетевые пакеты в стек Windows непосредственно из пользовательского режима. Без этой разработки низкоуровневый перехват пакетов в winws и GoodbyeDPI был бы технически невозможен."
-                                        Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.82" TextWrapping="Wrap" />
-                                    <HyperlinkButton Content="github.com/basil00/Divert" NavigateUri="https://github.com/basil00/Divert" Padding="0" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </StackPanel>
-
-                    <!-- ── Section: Экосистема Mirrly ── -->
-                    <StackPanel Spacing="12">
-                        <StackPanel Spacing="3">
-                            <TextBlock Text="Экосистема Mirrly" Style="{StaticResource MirrlyTextLargeStyle}" />
-                            <TextBlock Text="Все инструменты разработаны одним автором и образуют единую экосистему."
-                                       Style="{StaticResource MirrlyTextMediumStyle}" Opacity="0.6" />
-                        </StackPanel>
-
-                        <Grid ColumnSpacing="12" RowSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <!-- Mirrly -->
-                            <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="16">
-                                <StackPanel Spacing="8">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Border Width="36" Height="36" CornerRadius="10" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1.5">
-                                            <!-- Mirrly: два прямоугольника (экран + отражение) -->
-                                            <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <Rectangle Canvas.Left="2" Canvas.Top="3" Width="20" Height="13" RadiusX="2" RadiusY="2"
-                                                               Stroke="#D19A66" StrokeThickness="1.8" Fill="Transparent" />
-                                                    <Line X1="7" Y1="16" X2="7" Y2="20" Stroke="#D19A66" StrokeThickness="1.6" />
-                                                    <Line X1="17" Y1="16" X2="17" Y2="20" Stroke="#D19A66" StrokeThickness="1.6" />
-                                                    <Line X1="5" Y1="20" X2="19" Y2="20" Stroke="#D19A66" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                                    <Line X1="7" Y1="21" X2="17" Y2="21" Stroke="#D19A66" StrokeThickness="1" Opacity="0.35" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Mirrly" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <TextBlock Text="Android зеркало · Windows" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.5" FontSize="10" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock Text="Форк scrcpy — кастомное зеркало Android с Wi-Fi балансом, диагностикой и продвинутым управлением соединением."
-                                               Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.7" TextWrapping="Wrap" />
-                                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Mirrly Companion -->
-                            <Border Grid.Column="1" Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="16">
-                                <StackPanel Spacing="8">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Border Width="36" Height="36" CornerRadius="10" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1.5">
-                                            <!-- Mirrly Companion: смартфон + пульс -->
-                                            <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <Rectangle Canvas.Left="6" Canvas.Top="2" Width="12" Height="20" RadiusX="2.5" RadiusY="2.5"
-                                                               Stroke="#D19A66" StrokeThickness="1.8" Fill="Transparent" />
-                                                    <Ellipse Canvas.Left="10.5" Canvas.Top="18.5" Width="3" Height="3"
-                                                             Fill="#D19A66" />
-                                                    <Polyline Points="3,12 6,12 8,9 10,15 12,10 14,14 16,12 21,12"
-                                                              Stroke="#D19A66" StrokeThickness="1.5" Fill="Transparent"
-                                                              StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Mirrly Companion" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <TextBlock Text="Мобильный компаньон · Android" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.5" FontSize="10" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock Text="Android-компаньон для Mirrly Desktop. Сопряжение по сети, диагностика устройства, управление сессией и QR-паринг — прямо с телефона."
-                                               Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.7" TextWrapping="Wrap" />
-                                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Mirrly TG Proxy (Android) -->
-                            <Border Grid.Column="2" Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="16">
-                                <StackPanel Spacing="8">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Border Width="36" Height="36" CornerRadius="10" Background="#1C6B9FCC" BorderBrush="#656B9FCC" BorderThickness="1.5">
-                                            <!-- Mirrly TG Proxy: Telegram самолёт + волны -->
-                                            <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <Path Data="M2 12 L22 4 L15 20 L11 14 Z" Stroke="#6B9FCC" StrokeThickness="1.6" Fill="#1C6B9FCC" StrokeLineJoin="Round" />
-                                                    <Line X1="11" Y1="14" X2="15" Y2="10" Stroke="#6B9FCC" StrokeThickness="1.4" />
-                                                    <Path Data="M16 18 Q17.5 16.5 16 15" Stroke="#6B9FCC" StrokeThickness="1.3" Fill="Transparent" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.8" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Mirrly TG Proxy" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <TextBlock Text="Мобильный прокси · Android (Rust)" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.5" FontSize="10" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock Text="Нативный MTProto/WS прокси на Rust для Android. Высокая скорость медиа/видео, подпитка пула сокетов и пинг-таймеры."
-                                               Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.7" TextWrapping="Wrap" />
-                                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy" Padding="0" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Mirrly Builder -->
-                            <Border Grid.Column="0" Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="16">
-                                <StackPanel Spacing="8">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Border Width="36" Height="36" CornerRadius="10" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1.5">
-                                            <!-- Mirrly Builder: шестерёнка со стрелкой вверх -->
-                                            <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <Path Data="M12 2 L13.8 5.5 L17.5 4.6 L18.4 8.3 L22 10 L20.2 13.5 L21.4 17 L17.8 17.9 L16 21 L12 19.8 L8 21 L6.2 17.9 L2.6 17 L3.8 13.5 L2 10 L5.6 8.3 L6.5 4.6 L10.2 5.5 Z M12 8 L12 16 M9 11 L12 8 L15 11"
-                                                          Stroke="#D19A66" StrokeThickness="1.6" Fill="Transparent"
-                                                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                                    <Ellipse Canvas.Left="8.5" Canvas.Top="8.5" Width="7" Height="7"
-                                                             Stroke="#D19A66" StrokeThickness="1.5" Fill="Transparent" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Mirrly Builder" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <TextBlock Text="Сборщик релизов" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.5" FontSize="10" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock Text="Инструмент сборки всей экосистемы — автоматизирует версионирование, бандлинг и подготовку к дистрибуции."
-                                               Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.7" TextWrapping="Wrap" />
-                                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Zapret Mirrly GUI -->
-                            <Border Grid.Column="1" Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="16">
-                                <StackPanel Spacing="8">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Border Width="36" Height="36" CornerRadius="10" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1.5">
-                                            <!-- Zapret Mirrly GUI: экран + щит (защита) -->
-                                            <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Canvas Width="24" Height="24">
-                                                    <Rectangle Canvas.Left="1" Canvas.Top="3" Width="22" Height="14" RadiusX="2" RadiusY="2"
-                                                               Stroke="#D19A66" StrokeThickness="1.6" Fill="Transparent" />
-                                                    <Path Data="M8 17 L8 20 M16 17 L16 20 M6 20 L18 20"
-                                                          Stroke="#D19A66" StrokeThickness="1.6"
-                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                                    <Path Data="M12 5 L15 6.5 L15 9.5 Q15 11.5 12 13 Q9 11.5 9 9.5 L9 6.5 Z"
-                                                          Stroke="#D19A66" StrokeThickness="1.4" Fill="#22D19A66"
-                                                          StrokeLineJoin="Round" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <StackPanel Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Zapret Mirrly GUI" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                            <TextBlock Text="Это приложение · Windows" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.5" FontSize="10" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock Text="GUI для zapret-discord-youtube — обход DPI, мониторинг, диагностика и служба автозапуска Windows."
-                                               Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.7" TextWrapping="Wrap" />
-                                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Author card (spans 1 column) -->
-                            <Border Grid.Column="2" Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="16">
-                                <Grid ColumnSpacing="14">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="36" Height="36" CornerRadius="10" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1.5">
-                                        <!-- Автор: силуэт человека -->
-                                        <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <Canvas Width="24" Height="24">
-                                                <Ellipse Canvas.Left="8" Canvas.Top="2" Width="8" Height="8"
-                                                         Stroke="#D19A66" StrokeThickness="1.6" Fill="Transparent" />
-                                                <Path Data="M4 21 Q4 14 12 14 Q20 14 20 21"
-                                                      Stroke="#D19A66" StrokeThickness="1.6" Fill="Transparent"
-                                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                            </Canvas>
-                                        </Viewbox>
+                        <Border Style="{StaticResource GlassCardStyle}" Padding="0">
+                            <StackPanel>
+                                <!-- Row 1: Flowseal -->
+                                <Grid Padding="16,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1" VerticalAlignment="Top">
+                                        <FontIcon Glyph="&#xE83D;" FontSize="15" Foreground="{ThemeResource BrandAccentBrush}" />
                                     </Border>
-                                    <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
-                                        <TextBlock Text="Разработчик" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Text="joycecurcirt539-dot" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.7" TextWrapping="Wrap" />
-                                        <StackPanel Orientation="Horizontal" Spacing="14">
-                                            <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
-                                            <HyperlinkButton Content="Telegram" NavigateUri="https://t.me/WhyOKyHb" Padding="0" />
-                                        </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="Flowseal — zapret-discord-youtube v2.0.0" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Набор стратегий и сценариев обхода блокировок Discord, YouTube и голосовых каналов на базе zapret2." Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
+                                    <HyperlinkButton Grid.Column="2" Content="GitHub" NavigateUri="https://github.com/Flowseal/zapret-discord-youtube" Padding="4,2" VerticalAlignment="Center" />
                                 </Grid>
+
+                                <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                                <!-- Row 2: mirrlyengine -->
+                                <Grid Padding="16,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1" VerticalAlignment="Top">
+                                        <FontIcon Glyph="&#xE724;" FontSize="15" Foreground="{ThemeResource StatusInfoBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="mirrlyengine (Rust)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Нативное ядро Telegram-прокси (MTProto и SOCKS5) со встроенным DoH, Auto-Pilot и балансировкой Anycast CDN." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    </StackPanel>
+                                    <HyperlinkButton Grid.Column="2" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot/mirrlyengine" Padding="4,2" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                                <!-- Row 3: bol-van / zapret2 -->
+                                <Grid Padding="16,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1" VerticalAlignment="Top">
+                                        <FontIcon Glyph="&#xE968;" FontSize="15" Foreground="{ThemeResource StatusSuccessBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="bol-van — zapret / zapret2 (winws2)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Движок пакетной десинхронизации winws2 и Lua-скрипты модификации трафика через WinDivert." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    </StackPanel>
+                                    <HyperlinkButton Grid.Column="2" Content="GitHub" NavigateUri="https://github.com/bol-van/zapret2" Padding="4,2" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                                <!-- Row 4: basil00 / WinDivert -->
+                                <Grid Padding="16,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" Background="{ThemeResource IconBorderBackground}" BorderBrush="{ThemeResource IconBorderBrush}" BorderThickness="1" VerticalAlignment="Top">
+                                        <FontIcon Glyph="&#xE71C;" FontSize="15" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="basil00 — WinDivert" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Драйвер перехвата и модификации сетевых пакетов в пользовательском режиме Windows." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    </StackPanel>
+                                    <HyperlinkButton Grid.Column="2" Content="GitHub" NavigateUri="https://github.com/basil00/Divert" Padding="4,2" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Section 2: Mirrly Ecosystem -->
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="ЭКОСИСТЕМА MIRRLY" Style="{StaticResource SectionEyebrowStyle}" />
+
+                        <Grid ColumnSpacing="12" RowSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="Mirrly" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <HyperlinkButton Grid.Column="1" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
+                                    </Grid>
+                                    <TextBlock Text="Клиент зеркалирования экрана Android с управлением соединением и диагностикой." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Grid.Row="0" Style="{StaticResource GlassCardStyle}" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="Mirrly TG Proxy (Android)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <HyperlinkButton Grid.Column="1" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy" Padding="0" />
+                                    </Grid>
+                                    <TextBlock Text="Мобильный MTProto и SOCKS5 прокси для Android на том же ядре mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="0" Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="Mirrly Companion" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <HyperlinkButton Grid.Column="1" Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
+                                    </Grid>
+                                    <TextBlock Text="Android-компаньон для Mirrly Desktop: сопряжение по сети и управление сессией." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="Автор: joycecurcirt539-dot" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <HyperlinkButton Grid.Column="1" Content="Telegram" NavigateUri="https://t.me/WhyOKyHb" Padding="0" />
+                                    </Grid>
+                                    <TextBlock Text="Zapret Mirrly GUI v2.0.0 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
                             </Border>
                         </Grid>
                     </StackPanel>
-
                 </StackPanel>
             </Grid>
 
-            <!-- ══════════════════════ FOOTER ══════════════════════ -->
-            <Border Grid.Row="2" Margin="0,20,0,0" Style="{StaticResource GlassCardStyle}" Padding="14">
-                <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
-                    <FontIcon Glyph="&#xE8D7;" FontSize="14" Foreground="{ThemeResource BrandElectricBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="Zapret Mirrly GUI — часть экосистемы Mirrly. Графическая оболочка для утилиты zapret."
-                               Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.55" VerticalAlignment="Center" />
-                </StackPanel>
+            <!-- Compact Footer -->
+            <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="14,10">
+                <TextBlock Text="Zapret Mirrly GUI v2.0.0  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
             </Border>
-
         </Grid>
     </ScrollViewer>
 </Page>

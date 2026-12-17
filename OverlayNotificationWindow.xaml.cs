@@ -1,9 +1,8 @@
 using System;
 using System.Runtime.InteropServices;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
-using Microsoft.UI.Windowing;
 using Windows.Graphics;
 using ZapretMirrlyGUI.Services;
 
@@ -11,9 +10,6 @@ namespace ZapretMirrlyGUI;
 
 public sealed partial class OverlayNotificationWindow : Window
 {
-    [DllImport("user32.dll")]
-    private static extern int GetSystemMetrics(int nIndex);
-
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
@@ -54,16 +50,31 @@ public sealed partial class OverlayNotificationWindow : Window
     [DllImport("comctl32.dll", SetLastError = true)]
     private static extern IntPtr DefSubclassProc(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam);
 
-    private const int SM_CXSCREEN = 0;
-    private const int SM_CYSCREEN = 1;
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private const int WS_EX_NOACTIVATE = 0x08000000;
+    private const int SW_SHOWNOACTIVATE = 4;
+
     private const int DWMWA_BORDER_COLOR = 34;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
     private static OverlayNotificationWindow? _instance;
-    private DispatcherTimer? _hideTimer;
+    private readonly DispatcherTimer _hideTimer;
     private bool _isHiding = false;
-    private SUBCLASSPROC? _subclassCallback;
+    private readonly SUBCLASSPROC _subclassCallback;
 
     public OverlayNotificationWindow()
     {
@@ -76,28 +87,23 @@ public sealed partial class OverlayNotificationWindow : Window
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
         var appWindow = AppWindow.GetFromWindowId(windowId);
 
-        // Subclass window to override WM_GETMINMAXINFO and allow ultra-compact width (< 136px)
+        // Make overlay non-activating tool window so it never steals focus
+        int exStyle = GetWindowLong(hWnd, GWL_EXSTYLE);
+        SetWindowLong(hWnd, GWL_EXSTYLE, exStyle | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+
         _subclassCallback = new SUBCLASSPROC(SubclassCallback);
         SetWindowSubclass(hWnd, _subclassCallback, 101, IntPtr.Zero);
 
-        // Remove titlebar buttons
         appWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
         appWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
 
-        // Extend frame into client area for native DWM Acrylic transparency
         MARGINS margins = new MARGINS { left = -1, right = -1, top = -1, bottom = -1 };
         DwmExtendFrameIntoClientArea(hWnd, ref margins);
 
-        // Dark mode and dark border
-        int borderColor = 0x00141416;
-        DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
-        int darkMode = 1;
-        DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkMode, sizeof(int));
         int cornerPref = 3; // DWMWCP_ROUND
         DwmSetWindowAttribute(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
-        var presenter = appWindow.Presenter as OverlappedPresenter;
-        if (presenter != null)
+        if (appWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsAlwaysOnTop = true;
             presenter.IsResizable = false;
@@ -106,9 +112,11 @@ public sealed partial class OverlayNotificationWindow : Window
             presenter.SetBorderAndTitleBar(true, false);
         }
 
+        ApplyThemeInternal();
+
         _hideTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(3500)
+            Interval = TimeSpan.FromMilliseconds(3200)
         };
         _hideTimer.Tick += (s, e) =>
         {
@@ -118,11 +126,7 @@ public sealed partial class OverlayNotificationWindow : Window
 
         HideStoryboard.Completed += (s, e) =>
         {
-            try
-            {
-                appWindow.Hide();
-            }
-            catch { }
+            try { appWindow.Hide(); } catch { }
             _isHiding = false;
         };
     }
@@ -132,37 +136,52 @@ public sealed partial class OverlayNotificationWindow : Window
         if (uMsg == 0x0024) // WM_GETMINMAXINFO
         {
             var mmi = (MINMAXINFO)Marshal.PtrToStructure(lParam, typeof(MINMAXINFO))!;
-            mmi.ptMinTrackSize.x = 40; // Allow width down to 40px!
-            mmi.ptMinTrackSize.y = 40; // Allow height down to 40px!
+            mmi.ptMinTrackSize.x = 40;
+            mmi.ptMinTrackSize.y = 40;
             Marshal.StructureToPtr(mmi, lParam, false);
-            return IntPtr.Zero; // Handled
+            return IntPtr.Zero;
         }
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
-    public static void ShowToast(bool dpiRunning, bool tgRunning, string subtitle = "")
+    public static void RefreshTheme()
     {
-        ShowHotKeyToast(dpiRunning, tgRunning);
+        _instance?.ApplyThemeInternal();
     }
+
+    private void ApplyThemeInternal()
+    {
+        var theme = SettingsManager.Instance.AppTheme;
+        bool isLight = string.Equals(theme, "Light", StringComparison.OrdinalIgnoreCase);
+        bool isAmoled = string.Equals(theme, "Amoled", StringComparison.OrdinalIgnoreCase);
+
+        if (this.Content is FrameworkElement rootElement)
+            rootElement.RequestedTheme = isLight ? ElementTheme.Light : ElementTheme.Dark;
+
+        var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        int darkMode = isLight ? 0 : 1;
+        DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkMode, sizeof(int));
+
+        int borderColor = isLight ? 0xD9DCE2 : (isAmoled ? 0x26201E : 0x332B28);
+        DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
+    }
+
+    public static void ShowToast(bool dpiRunning, bool tgRunning, string subtitle = "") =>
+        ShowHotKeyToast(dpiRunning, tgRunning);
 
     public static async void ShowHotKeyToast(bool dpiRunning, bool tgRunning)
     {
         try
         {
-            if (_instance == null)
-            {
-                _instance = new OverlayNotificationWindow();
-            }
-
-            // Display initial state
+            _instance ??= new OverlayNotificationWindow();
+            _instance.ApplyThemeInternal();
             _instance.DisplayStatus(dpiRunning, tgRunning, dpiRunning ? "..." : "--", tgRunning ? "..." : "--");
 
-            // Measure real ping latency asynchronously
             string dpiPingText = "--";
             if (dpiRunning)
             {
                 var dpiProbe = await NetworkLatencyService.MeasureHttpSniLatencyAsync("YouTube", "https://www.youtube.com/generate_204", 1200);
-                dpiPingText = dpiProbe.IsSuccess ? dpiProbe.FormattedText : "--";
+                dpiPingText = dpiProbe.IsSuccess ? $"{dpiProbe.LatencyMs} мс" : "--";
             }
 
             string tgPingText = "--";
@@ -170,7 +189,7 @@ public sealed partial class OverlayNotificationWindow : Window
             {
                 int tgPort = SettingsManager.Instance.TgWsProxyPort;
                 var tgProbe = await NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", tgPort, 1000);
-                tgPingText = tgProbe.IsSuccess ? tgProbe.FormattedText : "--";
+                tgPingText = tgProbe.IsSuccess ? $"{tgProbe.LatencyMs} мс" : "--";
             }
 
             _instance.DisplayStatus(dpiRunning, tgRunning, dpiPingText, tgPingText);
@@ -185,11 +204,8 @@ public sealed partial class OverlayNotificationWindow : Window
     {
         try
         {
-            if (_instance == null)
-            {
-                _instance = new OverlayNotificationWindow();
-            }
-
+            _instance ??= new OverlayNotificationWindow();
+            _instance.ApplyThemeInternal();
             _instance.DisplayConnecting();
         }
         catch (Exception ex)
@@ -202,11 +218,8 @@ public sealed partial class OverlayNotificationWindow : Window
     {
         try
         {
-            if (_instance == null)
-            {
-                _instance = new OverlayNotificationWindow();
-            }
-
+            _instance ??= new OverlayNotificationWindow();
+            _instance.ApplyThemeInternal();
             _instance.DisplayStatus(dpiSuccess, tgSuccess, dpiPingText, tgPingText);
         }
         catch (Exception ex)
@@ -220,59 +233,57 @@ public sealed partial class OverlayNotificationWindow : Window
         StatusPanel.Visibility = Visibility.Collapsed;
         ConnectingPanel.Visibility = Visibility.Visible;
         ConnectingRing.IsActive = true;
-
-        SetWindowPositionAndShow(46, 46);
+        SetWindowPositionAndShow(48, 48);
     }
 
     private void DisplayStatus(bool dpiActive, bool tgActive, string dpiPingText, string tgPingText)
     {
-        var greenBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 245, 212));
-        var redBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 69, 58));
+        var okBrush = ThemeTokens.GetBrush("StatusSuccessBrush");
+        var offBrush = ThemeTokens.GetBrush("StatusDangerBrush");
 
         StatusPanel.Visibility = Visibility.Visible;
         ConnectingPanel.Visibility = Visibility.Collapsed;
         ConnectingRing.IsActive = false;
 
-        // DPI Status & Ping
-        DpiIconPath.Fill = dpiActive ? greenBrush : redBrush;
+        DpiIconPath.Fill = dpiActive ? okBrush : offBrush;
         DpiPingText.Text = dpiActive ? (string.IsNullOrEmpty(dpiPingText) ? "--" : dpiPingText) : "--";
-        DpiPingText.Foreground = dpiActive ? greenBrush : redBrush;
+        DpiPingText.Foreground = dpiActive ? okBrush : offBrush;
 
-        // TG Status & Ping
-        TgIconPath.Fill = tgActive ? greenBrush : redBrush;
+        TgIconPath.Fill = tgActive ? okBrush : offBrush;
         TgPingText.Text = tgActive ? (string.IsNullOrEmpty(tgPingText) ? "--" : tgPingText) : "--";
-        TgPingText.Foreground = tgActive ? greenBrush : redBrush;
+        TgPingText.Foreground = tgActive ? okBrush : offBrush;
 
-        // Calculate dynamic tight width based on text lengths
-        int width = 78;
-        if (DpiPingText.Text.Length > 5 || TgPingText.Text.Length > 5)
-        {
-            width = 86;
-        }
+        StatusPanel.Measure(new Windows.Foundation.Size(260, 120));
+        double dipWidth = Math.Max(88, Math.Ceiling(StatusPanel.DesiredSize.Width) + 8);
+        double dipHeight = Math.Max(46, Math.Ceiling(StatusPanel.DesiredSize.Height) + 4);
 
-        SetWindowPositionAndShow(width, 44);
+        SetWindowPositionAndShow(dipWidth, dipHeight);
     }
 
-    private void SetWindowPositionAndShow(int width, int height)
+    private void SetWindowPositionAndShow(double dipWidth, double dipHeight)
     {
         var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
         var appWindow = AppWindow.GetFromWindowId(windowId);
 
-        appWindow.Resize(new SizeInt32(width, height));
+        uint dpi = GetDpiForWindow(hWnd);
+        double scale = dpi > 0 ? dpi / 96.0 : 1.0;
 
-        int screenWidth = GetSystemMetrics(SM_CXSCREEN);
-        int posX = Math.Max(10, screenWidth - width - 24);
-        int posY = 32;
-        appWindow.Move(new PointInt32(posX, posY));
+        int physicalW = (int)Math.Round(dipWidth * scale);
+        int physicalH = (int)Math.Round(dipHeight * scale);
 
-        _hideTimer?.Stop();
+        var workArea = DisplayArea.Primary.WorkArea;
+        int posX = Math.Max(workArea.X + 8, workArea.X + workArea.Width - physicalW - (int)Math.Round(16 * scale));
+        int posY = workArea.Y + (int)Math.Round(16 * scale);
+
+        appWindow.MoveAndResize(new RectInt32(posX, posY, physicalW, physicalH));
+
+        _hideTimer.Stop();
         _isHiding = false;
 
-        Activate();
-
+        ShowWindow(hWnd, SW_SHOWNOACTIVATE);
         ShowStoryboard.Begin();
-        _hideTimer?.Start();
+        _hideTimer.Start();
     }
 
     private void StartHideAnimation()

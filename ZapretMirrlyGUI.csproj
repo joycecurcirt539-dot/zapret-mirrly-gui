@@ -7,9 +7,9 @@
     <AssemblyName>ZapretMirrlyGUI</AssemblyName>
     <Product>ZapretMirrlyGUI</Product>
     <Title>Zapret Mirrly GUI</Title>
-    <Version>1.2.0</Version>
-    <AssemblyVersion>1.2.0.0</AssemblyVersion>
-    <FileVersion>1.2.0.0</FileVersion>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
     <RootNamespace>ZapretMirrlyGUI</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
@@ -22,11 +22,18 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <NoWarn>$(NoWarn);MVVMTK0045</NoWarn>
-    <!-- Single-file clean publish options -->
+    <!-- Single-file clean & reproducible publish options -->
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <PublishReadyToRun>false</PublishReadyToRun>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <Deterministic>true</Deterministic>
+    <DeterministicSourcePaths Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</DeterministicSourcePaths>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</RestoreLockedMode>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <DefaultItemExcludes>$(DefaultItemExcludes);publish\**;release\**;release_build\**;publish_test\**;docs\**;screenshot\**;*.zip</DefaultItemExcludes>
@@ -35,8 +42,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\AppIcon.ico" />
     <EmbeddedResource Include="Assets\SidebarLogoNav.png" />
-    <EmbeddedResource Include="Assets\dalink-qr-code.png" />
-    <EmbeddedResource Include="Assets\tg-proxy-logo.png" />
+    <EmbeddedResource Include="Assets\cloudtips-qr-code.png" />
+    <EmbeddedResource Include="Assets\mirrlyengine.dll" />
     <EmbeddedResource Include="Assets\zapret.zip" />
   </ItemGroup>
 
@@ -59,8 +66,12 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
   </ItemGroup>
 
-  <Target Name="ZipZapret" BeforeTargets="PrepareForBuild">
-    <Message Text="Zipping zapret directory to Assets\zapret.zip..." Importance="high" />
-    <Exec Command="powershell -Command &quot;if (Test-Path 'Assets\zapret.zip') { Remove-Item 'Assets\zapret.zip' -Force }; Compress-Archive -Path 'zapret\*' -DestinationPath 'Assets\zapret.zip' -Force&quot;" />
+  <Target Name="ZipZapret" BeforeTargets="PrepareForBuild" Condition="Exists('zapret\bin\winws2.exe') And ('$(RepackZapretZip)' == 'true' Or !Exists('Assets\zapret.zip')) And '$(SkipZipZapret)' != 'true'">
+    <Message Text="Deterministically zipping zapret directory to Assets\zapret.zip..." Importance="high" />
+    <Exec Command="powershell -NoProfile -Command &quot;$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem; $root=(Resolve-Path 'zapret').Path; $out=Join-Path (Get-Location) 'Assets\zapret.zip'; if (Test-Path $out) { Remove-Item $out -Force }; $fixed=[DateTimeOffset]::new(2020,1,1,0,0,0,[TimeSpan]::Zero); $fs=[System.IO.File]::Open($out,[System.IO.FileMode]::Create); try { $zip=[System.IO.Compression.ZipArchive]::new($fs,[System.IO.Compression.ZipArchiveMode]::Create,$false); try { Get-ChildItem -Path $root -Recurse -File | Sort-Object FullName | ForEach-Object { $rel=$_.FullName.Substring($root.Length+1).Replace('\','/'); $entry=$zip.CreateEntry($rel,[System.IO.Compression.CompressionLevel]::Optimal); $entry.LastWriteTime=$fixed; $es=$entry.Open(); $in=[System.IO.File]::OpenRead($_.FullName); try { $in.CopyTo($es) } finally { $in.Dispose(); $es.Dispose() } } } finally { $zip.Dispose() } } finally { $fs.Dispose() }&quot;" />
+  </Target>
+
+  <Target Name="VerifyZipZapret" BeforeTargets="PrepareForBuild" AfterTargets="ZipZapret">
+    <Error Condition="!Exists('Assets\zapret.zip')" Text="Assets\zapret.zip is missing and zapret\ directory is absent." />
   </Target>
 </Project>

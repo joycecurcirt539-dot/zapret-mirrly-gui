@@ -37,7 +37,7 @@ public class GuiUpdateResult
 
 public static class AppUpdateService
 {
-    public const string CurrentGuiVersion = "1.2.0";
+    public const string CurrentGuiVersion = "2.0.0";
     private const string ReleasesUrl = "https://api.github.com/repos/joycecurcirt539-dot/zapret-mirrly-gui/releases";
 
     public static GuiUpdateResult? LastCheckResult { get; set; }
@@ -59,7 +59,9 @@ public static class AppUpdateService
             var response = await client.GetAsync(ReleasesUrl);
             if (!response.IsSuccessStatusCode)
             {
-                result.StatusText = $"Ошибка подключения к серверу обновлений (HTTP {(int)response.StatusCode})";
+                result.StatusText = LocalizationService.T(
+                    $"Ошибка подключения к серверу обновлений (HTTP {(int)response.StatusCode})",
+                    $"Update server connection failed (HTTP {(int)response.StatusCode})");
                 LastCheckResult = result;
                 return result;
             }
@@ -69,7 +71,9 @@ public static class AppUpdateService
 
             if (releases == null || releases.Length == 0)
             {
-                result.StatusText = "На сервере обновлений не найдено выпусков.";
+                result.StatusText = LocalizationService.T(
+                    "На сервере обновлений не найдено выпусков.",
+                    "No releases found on update server.");
                 LastCheckResult = result;
                 return result;
             }
@@ -84,18 +88,22 @@ public static class AppUpdateService
             if (IsNewerVersion(CurrentGuiVersion, latestRelease.TagName))
             {
                 result.UpdateAvailable = true;
-                result.StatusText = latestRelease.IsPrerelease 
-                    ? $"Доступно экспериментальное обновление: {latestRelease.TagName}" 
-                    : $"Доступно стабильное обновление: {latestRelease.TagName}";
+                result.StatusText = latestRelease.IsPrerelease
+                    ? LocalizationService.T($"Доступно экспериментальное обновление: {latestRelease.TagName}", $"Pre-release update available: {latestRelease.TagName}")
+                    : LocalizationService.T($"Доступно стабильное обновление: {latestRelease.TagName}", $"Stable update available: {latestRelease.TagName}");
             }
             else
             {
-                result.StatusText = "У вас установлена самая последняя версия приложения.";
+                result.StatusText = LocalizationService.T(
+                    "У вас установлена самая последняя версия приложения.",
+                    "You are running the latest version.");
             }
         }
         catch (Exception ex)
         {
-            result.StatusText = $"Не удалось проверить обновления: {ex.Message}";
+            result.StatusText = LocalizationService.T(
+                $"Не удалось проверить обновления: {ex.Message}",
+                $"Failed to check updates: {ex.Message}");
         }
 
         LastCheckResult = result;
@@ -118,7 +126,8 @@ public static class AppUpdateService
 
     public static string CleanChangelog(string rawBody)
     {
-        if (string.IsNullOrEmpty(rawBody)) return "Описание изменений отсутствует.";
+        if (string.IsNullOrEmpty(rawBody))
+            return LocalizationService.T("Описание изменений отсутствует.", "No changelog provided.");
 
         var lines = rawBody.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
         for (int i = 0; i < lines.Length; i++)

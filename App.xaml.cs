@@ -15,6 +15,14 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        LocalizationService.Initialize(SettingsManager.Instance.AppLanguage);
+
+        // Disable UI system navigation/click sound effects globally (visual feedback only)
+        try
+        {
+            ElementSoundPlayer.State = ElementSoundPlayerState.Off;
+        }
+        catch { }
 
         // 1. Setup Global Crash Handler for Unhandled Exceptions
         UnhandledException += (s, e) =>
@@ -64,6 +72,9 @@ public partial class App : Application
                              $"Source: {source}" + Environment.NewLine +
                              $"Message: {customMessage}" + Environment.NewLine +
                              $"Exception: {ex?.GetType().FullName}: {ex?.Message}" + Environment.NewLine +
+                             (ex?.InnerException != null
+                                 ? $"InnerException: {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}{Environment.NewLine}{ex.InnerException.StackTrace}{Environment.NewLine}"
+                                 : "") +
                              $"StackTrace:" + Environment.NewLine +
                              $"{ex?.StackTrace}" + Environment.NewLine +
                              $"==========================================" + Environment.NewLine;

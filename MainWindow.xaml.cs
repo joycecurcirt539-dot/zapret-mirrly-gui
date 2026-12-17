@@ -1,9 +1,13 @@
 using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Text;
+using Microsoft.UI.Xaml.Media.Animation;
 using ZapretMirrlyGUI.Pages;
 using ZapretMirrlyGUI.Services;
 
@@ -12,15 +16,17 @@ namespace ZapretMirrlyGUI;
 public sealed partial class MainWindow : Window
 {
     private bool _isPaneExpandedByLogo;
+    private string _currentTag = "dashboard";
+    private string _lastChangelogMarkdown = "";
 
-    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential)]
     private struct POINT
     {
         public int x;
         public int y;
     }
 
-    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential)]
     private struct MINMAXINFO
     {
         public POINT ptReserved;
@@ -32,128 +38,89 @@ public sealed partial class MainWindow : Window
 
     private delegate IntPtr SubclassProc(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam, uint uIdSubclass, IntPtr dwRefData);
 
-    [System.Runtime.InteropServices.DllImport("comctl32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto, EntryPoint = "SetWindowSubclass")]
+    [DllImport("comctl32.dll", CharSet = CharSet.Auto, EntryPoint = "SetWindowSubclass")]
     private static extern bool SetWindowSubclass(IntPtr hWnd, SubclassProc callback, uint uIdSubclass, IntPtr dwRefData);
 
-    [System.Runtime.InteropServices.DllImport("comctl32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto, EntryPoint = "DefSubclassProc")]
+    [DllImport("comctl32.dll", CharSet = CharSet.Auto, EntryPoint = "DefSubclassProc")]
     private static extern IntPtr DefSubclassProc(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam);
 
     private SubclassProc? _subclassProc;
 
-    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
-    private const uint WDA_NONE = 0x00000000; // Allow screen capture
+    private const uint WDA_NONE = 0x00000000;
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
     public MainWindow()
     {
         InitializeComponent();
         ApplyThemeSettings();
         ApplyBackdropSettings();
+        RootFrame.Navigated += (_, _) =>
+        {
+            if (RootFrame.Content is DependencyObject page)
+                LocalizationService.ApplyToTree(page);
+        };
+        ApplyLanguageSettings();
 
         AppWindow.Title = "Zapret Mirrly GUI";
 
-        // Set custom App Window icon
         var assetsPath = AssetsExtractor.GetAssetsPath();
-        var iconPath = System.IO.Path.Combine(assetsPath, "AppIcon.ico");
-        if (!System.IO.File.Exists(iconPath))
-        {
-            iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
-        }
-        
-        if (System.IO.File.Exists(iconPath))
-        {
+        var iconPath = Path.Combine(assetsPath, "AppIcon.ico");
+        if (!File.Exists(iconPath))
+            iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        if (File.Exists(iconPath))
             AppWindow.SetIcon(iconPath);
-        }
 
-        // Set SidebarLogo image source
-        var logoPath = System.IO.Path.Combine(assetsPath, "SidebarLogoNav.png");
-        if (!System.IO.File.Exists(logoPath))
-        {
-            logoPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "SidebarLogoNav.png");
-        }
-        if (System.IO.File.Exists(logoPath))
-        {
+        var logoPath = Path.Combine(assetsPath, "SidebarLogoNav.png");
+        if (!File.Exists(logoPath))
+            logoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "SidebarLogoNav.png");
+        if (File.Exists(logoPath))
             SidebarLogo.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(logoPath));
-        }
 
-        // Extend content into title bar to blend title bar with Mica background and remove borders
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
-        // Set window size to 1500x750
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1500, 750));
-
-        // Subclass window to set minimum size
         var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        uint dpi = GetDpiForWindow(hWnd);
+        double scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(
+            (int)Math.Round(1280 * scale),
+            (int)Math.Round(760 * scale)));
+
         _subclassProc = new SubclassProc(WindowSubclassCallback);
         SetWindowSubclass(hWnd, _subclassProc, 1, IntPtr.Zero);
 
-        // Explicitly allow screen capture (elevated process may default to WDA_EXCLUDEFROMCAPTURE)
         SetWindowDisplayAffinity(hWnd, WDA_NONE);
-
-        // Initialize tray icon
         InitializeTrayIcon(hWnd);
 
-        // Register window closing handler
         AppWindow.Closing += AppWindow_Closing;
 
-        // Initialize Global HotKeys (Ctrl+Alt+Z, Ctrl+Alt+X, Ctrl+Alt+C)
         HotKeyService.RegisterGlobalHotKeys(hWnd);
+        HotKeyService.OnToggleDpiHotKeyPressed += () => DispatcherQueue.TryEnqueue(ToggleDpiFromHotKey);
+        HotKeyService.OnToggleTgHotKeyPressed += () => DispatcherQueue.TryEnqueue(ToggleTgFromHotKey);
+        HotKeyService.OnToggleAllHotKeyPressed += () => DispatcherQueue.TryEnqueue(ToggleAllFromHotKey);
 
-        HotKeyService.OnToggleDpiHotKeyPressed += () =>
-        {
-            DispatcherQueue.TryEnqueue(() => ToggleDpiFromHotKey());
-        };
-
-        HotKeyService.OnToggleTgHotKeyPressed += () =>
-        {
-            DispatcherQueue.TryEnqueue(() => ToggleTgFromHotKey());
-        };
-
-        HotKeyService.OnToggleAllHotKeyPressed += () =>
-        {
-            DispatcherQueue.TryEnqueue(() => ToggleAllFromHotKey());
-        };
-
-        // Start Network Monitor Listener
         NetworkMonitorService.StartMonitoring();
-        NetworkMonitorService.OnNetworkConnecting += (msg) =>
-        {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                OverlayNotificationWindow.ShowConnectingToast(msg);
-            });
-        };
+        NetworkMonitorService.OnNetworkConnecting += msg =>
+            DispatcherQueue.TryEnqueue(() => OverlayNotificationWindow.ShowConnectingToast(msg));
         NetworkMonitorService.OnNetworkResult += (dpiSuccess, tgSuccess, dpiPingText, tgPingText) =>
-        {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                OverlayNotificationWindow.ShowNetworkToast(
-                    dpiSuccess,
-                    tgSuccess,
-                    dpiPingText,
-                    tgPingText
-                );
-            });
-        };
+            DispatcherQueue.TryEnqueue(() => OverlayNotificationWindow.ShowNetworkToast(dpiSuccess, tgSuccess, dpiPingText, tgPingText));
 
-        // Set startup page
         RootNavigationView.SelectedItem = DashboardItem;
         NavigateTo("dashboard");
 
-        // Set up hide update storyboard completed event
         HideUpdateOverlayStoryboard.Completed += (s, e) =>
         {
             UpdateNotificationOverlay.Visibility = Visibility.Collapsed;
         };
 
-        // Hook update sidebar item tap
-        UpdateStatusItem.Tapped += (s, e) =>
-        {
-            UpdateStatusItem_Tapped();
-        };
-
-        // Check for updates asynchronously
         DispatcherQueue.TryEnqueue(async () =>
         {
             await CheckForGUIUpdatesOnStartupAsync();
@@ -161,54 +128,37 @@ public sealed partial class MainWindow : Window
             {
                 await Task.Run(async () =>
                 {
-                    try { await ZapretService.UpdateIpsetListAsync(); } catch {}
+                    try { await ZapretService.UpdateIpsetListAsync(); } catch { }
                 });
             }
         });
 
-        // Auto-start Telegram Proxy on application launch if it was enabled
         if (SettingsManager.Instance.TgWsProxyEnabled && SettingsManager.Instance.TgWsProxyAutoStart)
         {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                try
-                {
-                    TgWsProxyService.StartProxy();
-                }
-                catch { }
-            });
+            _ = TgWsProxyService.StartProxyAsync();
         }
     }
 
     private IntPtr WindowSubclassCallback(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam, uint uIdSubclass, IntPtr dwRefData)
     {
-        if (uMsg == HotKeyService.WM_HOTKEY)
-        {
-            if (HotKeyService.ProcessWndProcMessage(uMsg, wParam))
-            {
-                return IntPtr.Zero;
-            }
-        }
+        if (uMsg == HotKeyService.WM_HOTKEY && HotKeyService.ProcessWndProcMessage(uMsg, wParam))
+            return IntPtr.Zero;
 
         if (uMsg == 0x0024) // WM_GETMINMAXINFO
         {
-            var mmi = (MINMAXINFO)System.Runtime.InteropServices.Marshal.PtrToStructure(lParam, typeof(MINMAXINFO))!;
-            mmi.ptMinTrackSize.x = 1500; // Min width
-            mmi.ptMinTrackSize.y = 750;  // Min height
-            System.Runtime.InteropServices.Marshal.StructureToPtr(mmi, lParam, false);
-            return IntPtr.Zero; // Handled
+            uint dpi = GetDpiForWindow(hWnd);
+            double scale = dpi > 0 ? dpi / 96.0 : 1.0;
+            var mmi = (MINMAXINFO)Marshal.PtrToStructure(lParam, typeof(MINMAXINFO))!;
+            mmi.ptMinTrackSize.x = (int)Math.Round(1080 * scale);
+            mmi.ptMinTrackSize.y = (int)Math.Round(640 * scale);
+            Marshal.StructureToPtr(mmi, lParam, false);
+            return IntPtr.Zero;
         }
 
-        if (uMsg == WM_SIZE)
+        if (uMsg == WM_SIZE && wParam.ToInt32() == SIZE_MINIMIZED && SettingsManager.Instance.MinimizeToTrayOnMinimize)
         {
-            if (wParam.ToInt32() == SIZE_MINIMIZED)
-            {
-                if (SettingsManager.Instance.MinimizeToTrayOnMinimize)
-                {
-                    AppWindow.Hide();
-                    return IntPtr.Zero; // Handled
-                }
-            }
+            AppWindow.Hide();
+            return IntPtr.Zero;
         }
 
         if (uMsg == TRAY_CALLBACK_MSG)
@@ -229,12 +179,12 @@ public sealed partial class MainWindow : Window
         if (uMsg == WM_COMMAND)
         {
             int commandId = wParam.ToInt32();
-            if (commandId == 1001) // Open
+            if (commandId == 1001)
             {
                 RestoreWindow();
                 return IntPtr.Zero;
             }
-            if (commandId == 1002) // Exit
+            if (commandId == 1002)
             {
                 ExitAppPublic();
                 return IntPtr.Zero;
@@ -244,179 +194,107 @@ public sealed partial class MainWindow : Window
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
-    private static string GetActiveGameFilterMode()
-    {
-        try
-        {
-            var root = ZapretService.FindZapretRoot();
-            var file = System.IO.Path.Combine(root, "utils", "game_filter.enabled");
-            if (!System.IO.File.Exists(file)) return "disabled";
-            return System.IO.File.ReadAllText(file).Trim().ToLower();
-        }
-        catch
-        {
-            return "disabled";
-        }
-    }
-
     private void ToggleDpiFromHotKey()
     {
         if (ZapretService.IsRunning)
-        {
             ZapretService.StopBypass();
-        }
         else
-        {
-            var preset = SettingsManager.Instance.LastSelectedPreset;
-            var mode = GetActiveGameFilterMode();
-            ZapretService.StartBypass(preset, mode);
-        }
+            ZapretService.StartBypass(SettingsManager.Instance.LastSelectedPreset, PresetManager.GetGameFilterConfig().Mode);
 
-        OverlayNotificationWindow.ShowToast(
-            ZapretService.IsRunning,
-            TgWsProxyService.IsRunning,
-            "HotKey: Ctrl+Alt+Z (DPI обход)"
-        );
+        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, "HotKey: Ctrl+Alt+Z");
     }
 
-    private void ToggleTgFromHotKey()
+    private async void ToggleTgFromHotKey()
     {
         if (TgWsProxyService.IsRunning)
-        {
-            TgWsProxyService.StopProxy();
-        }
+            await TgWsProxyService.StopProxyAsync();
         else
-        {
-            TgWsProxyService.StartProxy();
-        }
+            await TgWsProxyService.StartProxyAsync();
 
-        OverlayNotificationWindow.ShowToast(
-            ZapretService.IsRunning,
-            TgWsProxyService.IsRunning,
-            "HotKey: Ctrl+Alt+X (Telegram Proxy)"
-        );
+        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, "HotKey: Ctrl+Alt+X");
     }
 
-    private void ToggleAllFromHotKey()
+    private async void ToggleAllFromHotKey()
     {
-        bool anyRunning = ZapretService.IsRunning || TgWsProxyService.IsRunning;
-
-        if (anyRunning)
+        if (ZapretService.IsRunning || TgWsProxyService.IsRunning)
         {
             ZapretService.StopBypass();
-            TgWsProxyService.StopProxy();
+            await TgWsProxyService.StopProxyAsync();
         }
         else
         {
-            var preset = SettingsManager.Instance.LastSelectedPreset;
-            var mode = GetActiveGameFilterMode();
-            ZapretService.StartBypass(preset, mode);
-            TgWsProxyService.StartProxy();
+            ZapretService.StartBypass(SettingsManager.Instance.LastSelectedPreset, PresetManager.GetGameFilterConfig().Mode);
+            await TgWsProxyService.StartProxyAsync();
         }
 
-        OverlayNotificationWindow.ShowToast(
-            ZapretService.IsRunning,
-            TgWsProxyService.IsRunning,
-            "HotKey: Ctrl+Alt+C (Все обходы)"
-        );
+        OverlayNotificationWindow.ShowToast(ZapretService.IsRunning, TgWsProxyService.IsRunning, "HotKey: Ctrl+Alt+C");
     }
 
     private void RootNavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
-        if (args.InvokedItemContainer?.Tag is string tag &&
-            string.Equals(tag, "paneToggle", StringComparison.OrdinalIgnoreCase))
+        if (args.InvokedItemContainer?.Tag is not string tag) return;
+
+        if (string.Equals(tag, "paneToggle", StringComparison.OrdinalIgnoreCase))
         {
             _isPaneExpandedByLogo = !_isPaneExpandedByLogo;
             RootNavigationView.IsPaneOpen = _isPaneExpandedByLogo;
+        }
+        else if (string.Equals(tag, "update_status", StringComparison.OrdinalIgnoreCase))
+        {
+            UpdateStatusItem_Tapped();
         }
     }
 
     private void RootNavigationView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItemContainer?.Tag is not string tag)
-        {
-            return;
-        }
-
-        NavigateTo(tag);
-    }
-
-    private string _currentTag = "dashboard";
-
-    private static int GetTagIndex(string tag)
-    {
-        return tag switch
-        {
-            "dashboard" => 0,
-            "tgwsproxy" => 1,
-            "lists" => 2,
-            "logs" => 3,
-            "diagnostics" => 4,
-            "update_status" => 5,
-            "support" => 6,
-            "guide" => 7,
-            "settings" => 8,
-            _ => 0
-        };
+        if (args.SelectedItemContainer?.Tag is string tag)
+            NavigateTo(tag);
     }
 
     private void NavigateTo(string tag, object? parameter = null)
     {
-        if (string.Equals(tag, "paneToggle", StringComparison.OrdinalIgnoreCase))
-        {
+        if (string.Equals(tag, "paneToggle", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(tag, "update_status", StringComparison.OrdinalIgnoreCase))
             return;
-        }
 
         var targetPage = tag switch
         {
             "dashboard" => typeof(DashboardPage),
             "settings" => typeof(SettingsPage),
             "lists" => typeof(ListsPage),
-            "logs" => typeof(LogsPage),
             "diagnostics" => typeof(DiagnosticsPage),
             "tgwsproxy" => typeof(TgWsProxyPage),
             "support" => typeof(SupportPage),
-            "guide" => typeof(GuidePage),
             _ => typeof(DashboardPage)
         };
 
-        Microsoft.UI.Xaml.Controls.NavigationViewItem? navItem = tag switch
+        NavigationViewItem? navItem = tag switch
         {
             "dashboard" => DashboardItem,
             "settings" => SettingsItem,
             "lists" => ListsItem,
-            "logs" => LogsItem,
             "diagnostics" => DiagnosticsItem,
             "tgwsproxy" => TgWsProxyItem,
             "support" => SupportItem,
-            "guide" => GuideItem,
             _ => null
         };
         if (navItem != null && !ReferenceEquals(RootNavigationView.SelectedItem, navItem))
-        {
             RootNavigationView.SelectedItem = navItem;
-        }
 
         if (RootFrame.CurrentSourcePageType != targetPage)
         {
             _currentTag = tag;
-            RootFrame.Navigate(targetPage, parameter, new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo());
+            RootFrame.Navigate(targetPage, parameter, new EntranceNavigationTransitionInfo());
         }
         else if (parameter != null && RootFrame.Content is Page page)
         {
             if (page is DiagnosticsPage diagPage && parameter.ToString() == "start")
-            {
                 diagPage.TriggerAutoStart();
-            }
-            else if (page is GuidePage guidePage && parameter is int tabIdx)
-            {
-                guidePage.SelectTab(tabIdx);
-            }
         }
     }
 
     // --- Win32 System Tray & Window control API ---
-    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA
     {
         public int cbSize;
@@ -425,60 +303,40 @@ public sealed partial class MainWindow : Window
         public int uFlags;
         public int uCallbackMessage;
         public IntPtr hIcon;
-        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 128)]
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
         public string szTip;
         public int dwState;
         public int dwStateMask;
-        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 256)]
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
         public string szInfo;
         public int uTimeoutOrVersion;
-        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 64)]
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
         public string szInfoTitle;
         public int dwInfoFlags;
         public Guid guidItem;
         public IntPtr hBalloonIcon;
     }
 
-    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern bool Shell_NotifyIcon(int dwMessage, ref NOTIFYICONDATA lpData);
 
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadImage(IntPtr hInst, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern IntPtr CreatePopupMenu();
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern bool AppendMenu(IntPtr hMenu, uint uFlags, IntPtr uIDNewItem, string lpNewItem);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool DestroyMenu(IntPtr hMenu);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out POINT lpPoint);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool TrackPopupMenu(IntPtr hMenu, uint uFlags, int x, int y, int nReserved, IntPtr hWnd, IntPtr prcRect);
-
     private const int NIM_ADD = 0x00000000;
-    private const int NIM_MODIFY = 0x00000001;
     private const int NIM_DELETE = 0x00000002;
-
     private const int NIF_MESSAGE = 0x00000001;
     private const int NIF_ICON = 0x00000002;
     private const int NIF_TIP = 0x00000004;
-
     private const uint IMAGE_ICON = 1;
     private const uint LR_LOADFROMFILE = 0x00000010;
-
     private const int SW_RESTORE = 9;
-
     private const uint WM_SIZE = 0x0005;
     private const int SIZE_MINIMIZED = 1;
     private const int WM_APP = 0x8000;
@@ -495,21 +353,17 @@ public sealed partial class MainWindow : Window
     private void InitializeTrayIcon(IntPtr hWnd)
     {
         var assetsPath = AssetsExtractor.GetAssetsPath();
-        var iconPath = System.IO.Path.Combine(assetsPath, "AppIcon.ico");
-        if (!System.IO.File.Exists(iconPath))
-        {
-            iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
-        }
-        
+        var iconPath = Path.Combine(assetsPath, "AppIcon.ico");
+        if (!File.Exists(iconPath))
+            iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+
         IntPtr hIcon = IntPtr.Zero;
-        if (System.IO.File.Exists(iconPath))
-        {
+        if (File.Exists(iconPath))
             hIcon = LoadImage(IntPtr.Zero, iconPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
-        }
 
         _nid = new NOTIFYICONDATA
         {
-            cbSize = System.Runtime.InteropServices.Marshal.SizeOf<NOTIFYICONDATA>(),
+            cbSize = Marshal.SizeOf<NOTIFYICONDATA>(),
             hWnd = hWnd,
             uID = 1,
             uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
@@ -524,9 +378,7 @@ public sealed partial class MainWindow : Window
     private void RemoveTrayIcon()
     {
         if (_nid.hWnd != IntPtr.Zero)
-        {
             Shell_NotifyIcon(NIM_DELETE, ref _nid);
-        }
     }
 
     private void RestoreWindow()
@@ -537,22 +389,6 @@ public sealed partial class MainWindow : Window
         SetForegroundWindow(hWnd);
     }
 
-    private void ShowTrayContextMenu(IntPtr hWnd)
-    {
-        IntPtr hMenu = CreatePopupMenu();
-        if (hMenu == IntPtr.Zero) return;
-
-        AppendMenu(hMenu, 0, (IntPtr)1001, "Открыть Zapret Mirrly GUI");
-        AppendMenu(hMenu, 0, (IntPtr)1002, "Выход");
-
-        POINT pt;
-        GetCursorPos(out pt);
-
-        SetForegroundWindow(hWnd);
-        TrackPopupMenu(hMenu, 0, pt.x, pt.y, 0, hWnd, IntPtr.Zero);
-        DestroyMenu(hMenu);
-    }
-
     private void AppWindow_Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
         if (_forceClose)
@@ -560,19 +396,13 @@ public sealed partial class MainWindow : Window
             RemoveTrayIcon();
             HotKeyService.UnregisterGlobalHotKeys();
             NetworkMonitorService.StopMonitoring();
-            if (ZapretService.IsRunning)
-            {
-                ZapretService.StopBypass();
-            }
-            if (TgWsProxyService.IsRunning)
-            {
-                TgWsProxyService.StopProxy();
-            }
+            if (ZapretService.IsRunning) ZapretService.StopBypass();
+            if (TgWsProxyService.IsRunning) TgWsProxyService.StopProxy();
             if (_trayWindow != null)
             {
-                try { _trayWindow.Close(); } catch {}
+                try { _trayWindow.Close(); } catch { }
             }
-            System.Environment.Exit(0);
+            Environment.Exit(0);
             return;
         }
 
@@ -587,7 +417,7 @@ public sealed partial class MainWindow : Window
         Close();
     }
 
-    private void ShowTrayWindow(bool isMenuMode)
+    public void ShowTrayWindow(bool isMenuMode)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -600,47 +430,55 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    public void RestoreWindowPublic()
-    {
-        RestoreWindow();
-    }
+    public void RestoreWindowPublic() => RestoreWindow();
+    public void NavigateToPublic(string tag, object? parameter = null) => NavigateTo(tag, parameter);
 
-    public void NavigateToPublic(string tag, object? parameter = null)
+    public void ApplyLanguageSettings()
     {
-        NavigateTo(tag, parameter);
+        LocalizationService.ApplyToTree(RootGrid);
+
+        if (RootFrame.Content is DependencyObject page)
+            LocalizationService.ApplyToTree(page);
+
+        if (AppUpdateService.LastCheckResult != null)
+        {
+            UpdateSidebarStatus(AppUpdateService.LastCheckResult);
+        }
+        else if (UpdateStatusItem != null)
+        {
+            UpdateStatusItem.Content = LocalizationService.T("Версия актуальна", "Up to date");
+            if (UpdateTooltipTitle != null)
+                UpdateTooltipTitle.Text = LocalizationService.T("Приложение актуально", "Application is up to date");
+            if (UpdateTooltipDesc != null)
+                UpdateTooltipDesc.Text = LocalizationService.T(
+                    $"Установлена версия Zapret Mirrly GUI v{AppUpdateService.CurrentGuiVersion}.",
+                    $"Zapret Mirrly GUI v{AppUpdateService.CurrentGuiVersion} is installed.");
+        }
+
+        _trayWindow?.ApplyLanguage();
+        LocalizationService.NotifyLanguageChanged();
     }
 
     public void ExitAppPublic()
     {
         RemoveTrayIcon();
-        if (ZapretService.IsRunning)
-        {
-            ZapretService.StopBypass();
-        }
-        if (TgWsProxyService.IsRunning)
-        {
-            TgWsProxyService.StopProxy();
-        }
+        if (ZapretService.IsRunning) ZapretService.StopBypass();
+        if (TgWsProxyService.IsRunning) TgWsProxyService.StopProxy();
         if (_trayWindow != null)
         {
-            try { _trayWindow.Close(); } catch {}
+            try { _trayWindow.Close(); } catch { }
         }
-        System.Environment.Exit(0);
+        Environment.Exit(0);
     }
 
-    // ────────────────────────────────────────────────────────────────────────────────
-    // GUI wrapper update checker and notification handlers
-    // ────────────────────────────────────────────────────────────────────────────────
+    // ── GUI Update & Changelog Modal ─────────────────────────────────────────
     private string _currentDownloadUrl = "";
     private string _latestVersionTag = "";
 
-    private async System.Threading.Tasks.Task CheckForGUIUpdatesOnStartupAsync()
+    private async Task CheckForGUIUpdatesOnStartupAsync()
     {
         var result = await AppUpdateService.CheckForGuiUpdatesAsync();
-        
         UpdateSidebarStatus(result);
-
-        // Sync tray update indicator if tray window exists
         _trayWindow?.UpdateTrayUpdateStatus();
 
         if (!SettingsManager.Instance.AutoCheckGuiUpdates)
@@ -648,15 +486,11 @@ public sealed partial class MainWindow : Window
 
         if (result.UpdateAvailable)
         {
-            // Check if skipped version matches, and if less than 7 days have passed since skipped
             if (SettingsManager.Instance.SkippedGuiVersion == result.LatestVersion)
             {
                 var timePassed = DateTime.UtcNow - SettingsManager.Instance.SkippedGuiVersionTime;
                 if (timePassed.TotalDays < 7)
-                {
-                    // Within 7 days window, skip showing the popup on startup
                     return;
-                }
             }
 
             ShowUpdateModal(result);
@@ -669,33 +503,29 @@ public sealed partial class MainWindow : Window
 
         if (result.UpdateAvailable)
         {
-            // Update icon and colors
-            UpdateStatusIcon.Glyph = "\uE896"; // Update arrow glyph
-            UpdateStatusIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 159, 28)); // Gold/orange
+            UpdateStatusIcon.Glyph = "\uE896";
+            UpdateStatusIcon.Foreground = ThemeTokens.GetBrush("StatusWarningBrush");
+            UpdateStatusItem.Content = LocalizationService.T("Доступно обновление", "Update available");
 
-            UpdateStatusItem.Content = "Доступно обновление";
-            // UpdateInfoBadge.Visibility = Visibility.Visible;
-
-            // ToolTip updates
             UpdateTooltipIcon.Glyph = "\uE896";
-            UpdateTooltipIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 159, 28));
-            UpdateTooltipTitle.Text = "Доступна новая версия!";
-            UpdateTooltipDesc.Text = $"Версия {result.LatestVersion} ({(result.IsPrerelease ? "Эксперимент" : "Релиз")}) готова к установке. Нажмите на этот пункт меню, чтобы просмотреть подробности.";
+            UpdateTooltipIcon.Foreground = ThemeTokens.GetBrush("StatusWarningBrush");
+            UpdateTooltipTitle.Text = LocalizationService.T("Доступна новая версия", "New version available");
+            UpdateTooltipDesc.Text = LocalizationService.T(
+                $"Версия {result.LatestVersion} ({(result.IsPrerelease ? "Предрелиз" : "Релиз")}) готова к загрузке.",
+                $"Version {result.LatestVersion} ({(result.IsPrerelease ? "Pre-release" : "Release")}) is ready to download.");
         }
         else
         {
-            // No updates
-            UpdateStatusIcon.Glyph = "\uE930"; // Checkmark glyph
-            UpdateStatusIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 138, 138, 143)); // Gray
+            UpdateStatusIcon.Glyph = "\uE930";
+            UpdateStatusIcon.Foreground = ThemeTokens.GetBrush("TextSecondaryBrush");
+            UpdateStatusItem.Content = LocalizationService.T($"Версия v{AppUpdateService.CurrentGuiVersion}", $"Version v{AppUpdateService.CurrentGuiVersion}");
 
-            UpdateStatusItem.Content = "Версия актуальна";
-            // UpdateInfoBadge.Visibility = Visibility.Collapsed;
-
-            // ToolTip updates
             UpdateTooltipIcon.Glyph = "\uE930";
-            UpdateTooltipIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 245, 212)); // Green/teal
-            UpdateTooltipTitle.Text = "Приложение обновлено";
-            UpdateTooltipDesc.Text = $"Установлена последняя версия Zapret Mirrly GUI (v{AppUpdateService.CurrentGuiVersion}).";
+            UpdateTooltipIcon.Foreground = ThemeTokens.GetBrush("StatusSuccessBrush");
+            UpdateTooltipTitle.Text = LocalizationService.T("Приложение актуально", "Application is up to date");
+            UpdateTooltipDesc.Text = LocalizationService.T(
+                $"Установлена версия Zapret Mirrly GUI v{AppUpdateService.CurrentGuiVersion}.",
+                $"Zapret Mirrly GUI v{AppUpdateService.CurrentGuiVersion} is installed.");
         }
     }
 
@@ -703,25 +533,20 @@ public sealed partial class MainWindow : Window
     {
         var result = AppUpdateService.LastCheckResult;
         if (result != null && result.UpdateAvailable)
-        {
             ShowUpdateModal(result);
-        }
         else
-        {
             ShowCurrentVersionModal();
-        }
     }
 
     public void ShowUpdateModal(GuiUpdateResult update)
     {
         ShowVersionModal(
             versionTag: update.LatestVersion,
-            title: "Доступно обновление!",
+            title: LocalizationService.T("Доступно обновление", "Update available"),
             changelog: update.Changelog ?? "",
             isPrerelease: update.IsPrerelease,
             isNewUpdate: true,
-            downloadUrl: update.DownloadUrl
-        );
+            downloadUrl: update.DownloadUrl);
     }
 
     public void ShowCurrentVersionModal()
@@ -729,40 +554,54 @@ public sealed partial class MainWindow : Window
         var changelog = AppUpdateService.LastCheckResult?.Changelog;
         if (string.IsNullOrWhiteSpace(changelog))
         {
-            changelog = @"### Zapret Mirrly GUI v1.2.0 — Flowseal v1.10.3 & GameFilter Ports Overhaul:
+            changelog = LocalizationService.T(
+                @"### Zapret Mirrly GUI v2.0.0
 
-• **Интеграция базы Flowseal Zapret v1.10.3**:
-  - Обновлены списки доменов Google и сервисов (list-google.txt).
-  - Актуализированы IP-адреса Anycast CDN для стабильной работы с GitHub и ассетами.
-  - Синхронизированы контрольные списки и шаблоны обхода.
+• **Ядро zapret2 (Flowseal v2.0.0)**:
+  - Переход на winws2.exe и Lua-стратегии, включая пресеты ALT14 и FAKE TLS AUTO ALT4.
+  - Настройка YouTube WS (`disabled` / `ws-fake` / `ws-disorder` / `ws-disorder2`), замена активных UDP-фейков и диапазон портов GameFilter.
+  - Обновленная диагностика стратегий и 16 системных проверок Flowseal.
 
-• **GameFilter — пользовательские порты (Flowseal 1.10.3)**:
-  - Добавлена возможность кастомной смены диапазонов портов TCP/UDP в настройках.
-  - Поддержка исключения RTMP-портов (1935) для стримеров (OBS / Twitch): 1024-1934,1936-65535.
+• **Telegram Proxy на базе mirrlyengine (Rust)**:
+  - Полная замена устаревшего прокси на нативный движок `mirrlyengine.dll` (MTProto + SOCKS5).
+  - Auto-Pilot (`Manual` / `Full Auto` / `Emergency Rescue`), встроенный DoH, обход TLS DPI, телеметрия и калибровка.
 
-• **Улучшения сетевого стека и Hosts**:
-  - Встроен инструмент автоматической очистки сторонних записей Discord из hosts, восстанавливающий голосовые вызовы.
-  - Дополнительные оптимизации пула сокетов WsPool для Telegram WS Proxy.";
+• **Интерфейс и стабильность**:
+  - Единая система тем (Тёмная, Чёрный графит, Светлая), обновленный виджет трея и компактная компоновка без лишних вкладок.",
+                @"### Zapret Mirrly GUI v2.0.0
+
+• **zapret2 Core (Flowseal v2.0.0)**:
+  - Switched to winws2.exe and Lua desync strategies, including ALT14 and FAKE TLS AUTO ALT4 presets.
+  - YouTube WS profile (`disabled` / `ws-fake` / `ws-disorder` / `ws-disorder2`), active UDP fake replacement, and GameFilter port ranges.
+  - Updated strategy diagnostics and all 16 Flowseal system checks.
+
+• **Telegram Proxy powered by mirrlyengine (Rust)**:
+  - Replaced legacy proxy stack with native `mirrlyengine.dll` (MTProto + SOCKS5).
+  - Auto-Pilot (`Manual` / `Full Auto` / `Emergency Rescue`), built-in DoH, TLS DPI bypass, telemetry, and calibration.
+
+• **Interface & Localization**:
+  - Unified Dark / Pitch Graphite / Light theme system, redesigned tray widget, and RU / EN localization.");
         }
 
         ShowVersionModal(
             versionTag: AppUpdateService.CurrentGuiVersion,
-            title: $"Что нового в версии v{AppUpdateService.CurrentGuiVersion}!",
+            title: LocalizationService.T($"История версии v{AppUpdateService.CurrentGuiVersion}", $"Changelog v{AppUpdateService.CurrentGuiVersion}"),
             changelog: changelog,
             isPrerelease: false,
             isNewUpdate: false,
-            downloadUrl: null
-        );
+            downloadUrl: null);
     }
 
     public void ShowVersionModal(string versionTag, string title, string changelog, bool isPrerelease, bool isNewUpdate, string? downloadUrl)
     {
         _currentDownloadUrl = downloadUrl ?? "";
         _latestVersionTag = versionTag;
+        _lastChangelogMarkdown = changelog ?? "";
 
+        LocalizationService.ApplyToTree(UpdateNotificationOverlay);
         if (UpdateModalTitleText != null) UpdateModalTitleText.Text = title;
-        if (UpdateTagNameText != null) UpdateTagNameText.Text = $"Версия {versionTag}";
-        PopulateRichTextBlockWithMarkdown(UpdateChangelogText, changelog);
+        if (UpdateTagNameText != null) UpdateTagNameText.Text = LocalizationService.T($"Версия {versionTag}", $"Version {versionTag}");
+        PopulateRichTextBlockWithMarkdown(UpdateChangelogText, _lastChangelogMarkdown);
 
         if (isPrerelease)
         {
@@ -779,105 +618,22 @@ public sealed partial class MainWindow : Window
         {
             if (InstallUpdateButton != null) InstallUpdateButton.Visibility = Visibility.Visible;
             if (SkipVersionButton != null) SkipVersionButton.Visibility = Visibility.Visible;
-            if (CloseUpdateOverlayButtonText != null) CloseUpdateOverlayButtonText.Text = "Позже";
+            if (CloseUpdateOverlayButtonText != null) CloseUpdateOverlayButtonText.Text = LocalizationService.T("Позже", "Later");
         }
         else
         {
             if (InstallUpdateButton != null) InstallUpdateButton.Visibility = Visibility.Collapsed;
             if (SkipVersionButton != null) SkipVersionButton.Visibility = Visibility.Collapsed;
-            if (CloseUpdateOverlayButtonText != null) CloseUpdateOverlayButtonText.Text = "Отлично";
+            if (CloseUpdateOverlayButtonText != null) CloseUpdateOverlayButtonText.Text = LocalizationService.T("Закрыть", "Close");
         }
-
-        // Dynamic Highlights Parsing (Anti-Clickbait)
-        string changelogLower = (changelog ?? "").ToLower();
-        bool hasFeatures = changelogLower.Contains("добавлен") || changelogLower.Contains("новое") || changelogLower.Contains("добавил") || changelogLower.Contains("feature") || changelogLower.Contains("added") || changelogLower.Contains("реализован") || changelogLower.Contains("поддерж") || changelogLower.Contains("тем");
-        bool hasSpeed = changelogLower.Contains("скорост") || changelogLower.Contains("быстро") || changelogLower.Contains("ускор") || changelogLower.Contains("оптимизац") || changelogLower.Contains("производител") || changelogLower.Contains("speed") || changelogLower.Contains("performance") || changelogLower.Contains("fast") || changelogLower.Contains("улучшен сетев") || changelogLower.Contains("размытие");
-        bool hasFixes = changelogLower.Contains("исправлен") || changelogLower.Contains("ошибк") || changelogLower.Contains("баг") || changelogLower.Contains("конфликт") || changelogLower.Contains("вылет") || changelogLower.Contains("краш") || changelogLower.Contains("fix") || changelogLower.Contains("bug") || changelogLower.Contains("error") || changelogLower.Contains("зависа");
-
-        // Fallback: if nothing matched, set stability to true
-        if (!hasFeatures && !hasSpeed && !hasFixes)
-        {
-            hasFixes = true;
-        }
-
-        // 1. Features
-        if (hasFeatures)
-        {
-            FeatureHighlightRow.Opacity = 1.0;
-            FeatureHighlightIconBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 44, 41, 37)); // active gold
-            FeatureHighlightTitle.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 226, 221, 213)); // #E2DDD5
-            FeatureHighlightDesc.Text = "Добавлены новые возможности";
-            FeatureHighlightBadge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 61, 58, 53)); // #3D3A35
-            FeatureHighlightBadgeText.Text = "НОВОЕ";
-            FeatureHighlightBadgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 215, 0)); // Gold
-        }
-        else
-        {
-            FeatureHighlightRow.Opacity = 0.35;
-            FeatureHighlightIconBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 24, 23, 21)); // inactive
-            FeatureHighlightTitle.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 160, 155, 146)); // muted #A09B92
-            FeatureHighlightDesc.Text = "В этом релизе без новых функций";
-            FeatureHighlightBadge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 27, 26, 25)); // dark grey
-            FeatureHighlightBadgeText.Text = "НЕТ";
-            FeatureHighlightBadgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 120, 115, 110)); // dark muted grey
-        }
-
-        // 2. Speed
-        if (hasSpeed)
-        {
-            SpeedHighlightRow.Opacity = 1.0;
-            SpeedHighlightIconBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 37, 40, 42)); // active cyan
-            SpeedHighlightTitle.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 226, 221, 213));
-            SpeedHighlightDesc.Text = "Оптимизация и быстрый обход";
-            SpeedHighlightBadge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 29, 42, 43)); // #1D2A2B
-            SpeedHighlightBadgeText.Text = "УСКОРЕНО";
-            SpeedHighlightBadgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 245, 212)); // Cyan
-        }
-        else
-        {
-            SpeedHighlightRow.Opacity = 0.35;
-            SpeedHighlightIconBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 21, 22, 23));
-            SpeedHighlightTitle.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 160, 155, 146));
-            SpeedHighlightDesc.Text = "Показатели скорости без изменений";
-            SpeedHighlightBadge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 27, 26, 25));
-            SpeedHighlightBadgeText.Text = "НЕТ";
-            SpeedHighlightBadgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 120, 115, 110));
-        }
-
-        // 3. Stability
-        if (hasFixes)
-        {
-            StabilityHighlightRow.Opacity = 1.0;
-            StabilityHighlightIconBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 43, 36, 37)); // active orange/amber
-            StabilityHighlightTitle.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 226, 221, 213));
-            StabilityHighlightDesc.Text = "Исправлены системные ошибки";
-            StabilityHighlightBadge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 52, 35, 35)); // #342323
-            StabilityHighlightBadgeText.Text = "АКТИВНО";
-            StabilityHighlightBadgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 159, 28)); // Amber
-        }
-        else
-        {
-            StabilityHighlightRow.Opacity = 0.35;
-            StabilityHighlightIconBorder.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 24, 22, 22));
-            StabilityHighlightTitle.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 160, 155, 146));
-            StabilityHighlightDesc.Text = "Критических багов не обнаружено";
-            StabilityHighlightBadge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 27, 26, 25));
-            StabilityHighlightBadgeText.Text = "НЕТ";
-            StabilityHighlightBadgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 120, 115, 110));
-        }
-
-        // Hide the subtitle header as requested ("не пиши крупный релиз")
-        SidebarSubtitleText.Visibility = Visibility.Collapsed;
 
         UpdateNotificationOverlay.Visibility = Visibility.Visible;
         ShowUpdateOverlayStoryboard.Begin();
-        ScanlineStoryboard.Begin(); // Start the scanline sweep loop
     }
 
     private void HideUpdateModal()
     {
         HideUpdateOverlayStoryboard.Begin();
-        ScanlineStoryboard.Stop(); // Stop scanline sweep loop
     }
 
     private void DownloadUpdate_Click(object sender, RoutedEventArgs e)
@@ -892,7 +648,7 @@ public sealed partial class MainWindow : Window
                     UseShellExecute = true
                 });
             }
-            catch {}
+            catch { }
         }
         HideUpdateModal();
     }
@@ -908,14 +664,18 @@ public sealed partial class MainWindow : Window
         HideUpdateModal();
     }
 
-    private void CloseUpdateOverlay_Click(object sender, RoutedEventArgs e)
-    {
-        HideUpdateModal();
-    }
+    private void CloseUpdateOverlay_Click(object sender, RoutedEventArgs e) => HideUpdateModal();
+
     private void PopulateRichTextBlockWithMarkdown(RichTextBlock rtb, string markdown)
     {
         rtb.Blocks.Clear();
         if (string.IsNullOrEmpty(markdown)) return;
+
+        var primaryBrush = ThemeTokens.GetBrush("TextPrimaryBrush");
+        var secondaryBrush = ThemeTokens.GetBrush("TextSecondaryBrush");
+        var accentBrush = ThemeTokens.GetBrush("BrandAccentBrush");
+        var linkBrush = ThemeTokens.GetBrush("StatusInfoBrush");
+        var ruleBrush = ThemeTokens.GetBrush("HairlineBorderBrush");
 
         var lines = markdown.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
         Paragraph? currentParagraph = null;
@@ -924,110 +684,67 @@ public sealed partial class MainWindow : Window
         {
             var trimmedLine = line.Trim();
 
-            // 0. Blockquotes (e.g. > Quote text)
             if (trimmedLine.StartsWith(">"))
             {
                 string quoteText = trimmedLine.TrimStart('>').Trim();
-                var quoteParagraph = new Paragraph { Margin = new Thickness(16, 8, 0, 8) };
-                
-                var quoteBar = new Run 
-                { 
-                    Text = "┃  ", 
-                    FontWeight = Microsoft.UI.Text.FontWeights.Bold, 
-                    Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 167, 154, 131)) // #A79A83
-                };
-                quoteParagraph.Inlines.Add(quoteBar);
-
-                var quoteContent = new Italic { Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(180, 226, 221, 213)) };
-                ParseInlineMarkdown(quoteContent.Inlines, quoteText);
-                
+                var quoteParagraph = new Paragraph { Margin = new Thickness(12, 6, 0, 6) };
+                quoteParagraph.Inlines.Add(new Run { Text = "┃  ", FontWeight = FontWeights.Bold, Foreground = accentBrush });
+                var quoteContent = new Italic { Foreground = secondaryBrush };
+                ParseInlineMarkdown(quoteContent.Inlines, quoteText, accentBrush, linkBrush);
                 quoteParagraph.Inlines.Add(quoteContent);
                 rtb.Blocks.Add(quoteParagraph);
                 currentParagraph = null;
                 continue;
             }
 
-            // 0b. Sub-bullet list chevrons (e.g. - > Subitem or * > Subitem)
-            if (trimmedLine.StartsWith("- >") || trimmedLine.StartsWith("* >") || trimmedLine.StartsWith("-&gt;") || trimmedLine.StartsWith("*&gt;"))
-            {
-                string itemText = trimmedLine.Substring(trimmedLine.Contains("&gt;") ? trimmedLine.IndexOf("&gt;") + 4 : 3).Trim();
-                var listParagraph = new Paragraph { Margin = new Thickness(32, 4, 0, 4) }; // indented further
-                
-                // Add right chevron
-                var chevronRun = new Run 
-                { 
-                    Text = "›  ", 
-                    FontWeight = Microsoft.UI.Text.FontWeights.Bold, 
-                    Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 167, 154, 131)) // #A79A83
-                };
-                listParagraph.Inlines.Add(chevronRun);
-
-                var contentItalic = new Italic { Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(220, 226, 221, 213)) };
-                ParseInlineMarkdown(contentItalic.Inlines, itemText);
-                listParagraph.Inlines.Add(contentItalic);
-
-                rtb.Blocks.Add(listParagraph);
-                currentParagraph = null;
-                continue;
-            }
-
-            // 1. Headers (e.g. ### Header or ## Header)
             if (trimmedLine.StartsWith("#"))
             {
                 int depth = 0;
                 while (depth < trimmedLine.Length && trimmedLine[depth] == '#') depth++;
                 string headerText = trimmedLine.Substring(depth).Trim();
 
-                var headerParagraph = new Paragraph { Margin = new Thickness(0, depth == 1 ? 22 : 14, 0, 8) };
-                var run = new Run 
-                { 
-                    Text = headerText, 
-                    FontSize = depth == 1 ? 17 : (depth == 2 ? 15 : 13.5), 
-                    FontWeight = Microsoft.UI.Text.FontWeights.Bold,
-                    Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 246, 242, 234)) // #F6F2EA warm white
-                };
-                headerParagraph.Inlines.Add(run);
+                var headerParagraph = new Paragraph { Margin = new Thickness(0, depth == 1 ? 12 : 8, 0, 4) };
+                headerParagraph.Inlines.Add(new Run
+                {
+                    Text = headerText,
+                    FontSize = depth == 1 ? 15.5 : (depth == 2 ? 14 : 13),
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = primaryBrush
+                });
                 rtb.Blocks.Add(headerParagraph);
-                currentParagraph = null; // Reset paragraph context
+                currentParagraph = null;
                 continue;
             }
 
-            // 2. Horizontal Rule (e.g. ---)
             if (trimmedLine == "---" || trimmedLine == "***")
             {
-                var ruleParagraph = new Paragraph { Margin = new Thickness(0, 16, 0, 16) };
-                var inlineContainer = new InlineUIContainer();
-                var lineBorder = new Border 
-                { 
-                    Height = 1, 
-                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(32, 167, 154, 131)), // subtle gold-tinted rule
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Width = rtb.ActualWidth > 0 ? rtb.ActualWidth : 580 // fallback
-                };
-                inlineContainer.Child = lineBorder;
-                ruleParagraph.Inlines.Add(inlineContainer);
+                var ruleParagraph = new Paragraph { Margin = new Thickness(0, 10, 0, 10) };
+                ruleParagraph.Inlines.Add(new InlineUIContainer
+                {
+                    Child = new Border
+                    {
+                        Height = 1,
+                        Background = ruleBrush,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Width = rtb.ActualWidth > 0 ? rtb.ActualWidth : 540
+                    }
+                });
                 rtb.Blocks.Add(ruleParagraph);
                 currentParagraph = null;
                 continue;
             }
 
-            // 3. Bullet list item (e.g. * Item or - Item)
             if (trimmedLine.StartsWith("* ") || trimmedLine.StartsWith("- ") || trimmedLine.StartsWith("• "))
             {
                 var itemText = trimmedLine.Substring(2).Trim();
-                var listParagraph = new Paragraph { Margin = new Thickness(16, 4, 0, 4) };
-                
-                // Add bullet dot
-                var bulletRun = new Run { Text = "•  ", FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 167, 154, 131)) }; // #A79A83
-                listParagraph.Inlines.Add(bulletRun);
-
-                ParseInlineMarkdown(listParagraph.Inlines, itemText);
+                var listParagraph = new Paragraph { Margin = new Thickness(14, 3, 0, 3) };
+                listParagraph.Inlines.Add(new Run { Text = "•  ", FontWeight = FontWeights.Bold, Foreground = accentBrush });
+                ParseInlineMarkdown(listParagraph.Inlines, itemText, accentBrush, linkBrush);
                 rtb.Blocks.Add(listParagraph);
                 currentParagraph = null;
                 continue;
             }
 
-            // 4. Numbered list item (e.g. 1. Item)
             if (trimmedLine.Length > 2 && char.IsDigit(trimmedLine[0]))
             {
                 int dotIndex = trimmedLine.IndexOf('.');
@@ -1035,29 +752,24 @@ public sealed partial class MainWindow : Window
                 {
                     var numberPrefix = trimmedLine.Substring(0, dotIndex + 2);
                     var itemText = trimmedLine.Substring(dotIndex + 2).Trim();
-                    var listParagraph = new Paragraph { Margin = new Thickness(16, 4, 0, 4) };
-                    
-                    var numRun = new Run { Text = numberPrefix + " ", FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 167, 154, 131)) }; // #A79A83
-                    listParagraph.Inlines.Add(numRun);
-
-                    ParseInlineMarkdown(listParagraph.Inlines, itemText);
+                    var listParagraph = new Paragraph { Margin = new Thickness(14, 3, 0, 3) };
+                    listParagraph.Inlines.Add(new Run { Text = numberPrefix + " ", FontWeight = FontWeights.Bold, Foreground = accentBrush });
+                    ParseInlineMarkdown(listParagraph.Inlines, itemText, accentBrush, linkBrush);
                     rtb.Blocks.Add(listParagraph);
                     currentParagraph = null;
                     continue;
                 }
             }
 
-            // 5. Empty line
             if (string.IsNullOrWhiteSpace(line))
             {
                 currentParagraph = null;
                 continue;
             }
 
-            // 6. Normal text paragraph
             if (currentParagraph == null)
             {
-                currentParagraph = new Paragraph { Margin = new Thickness(0, 6, 0, 6) };
+                currentParagraph = new Paragraph { Margin = new Thickness(0, 4, 0, 4) };
                 rtb.Blocks.Add(currentParagraph);
             }
             else
@@ -1065,38 +777,34 @@ public sealed partial class MainWindow : Window
                 currentParagraph.Inlines.Add(new LineBreak());
             }
 
-            ParseInlineMarkdown(currentParagraph.Inlines, line);
+            ParseInlineMarkdown(currentParagraph.Inlines, line, accentBrush, linkBrush);
         }
     }
 
-    private void ParseInlineMarkdown(Microsoft.UI.Xaml.Documents.InlineCollection inlines, string text)
+    private void ParseInlineMarkdown(InlineCollection inlines, string text, Brush codeBrush, Brush linkBrush)
     {
         if (string.IsNullOrEmpty(text)) return;
-        
+
         int i = 0;
         while (i < text.Length)
         {
-            // Inline code `code`
             if (text[i] == '`')
             {
                 int end = text.IndexOf('`', i + 1);
                 if (end != -1)
                 {
-                    var codeText = text.Substring(i + 1, end - (i + 1));
-                    var codeRun = new Run 
-                    { 
-                        Text = codeText,
-                        FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"),
-                        FontSize = 12.5,
-                        Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 192, 180, 159)) // light gold-bronze #C0B49F
-                    };
-                    inlines.Add(codeRun);
+                    inlines.Add(new Run
+                    {
+                        Text = text.Substring(i + 1, end - (i + 1)),
+                        FontFamily = new FontFamily("Consolas"),
+                        FontSize = 12,
+                        Foreground = codeBrush
+                    });
                     i = end + 1;
                     continue;
                 }
             }
 
-            // Hyperlink [Link Text](url)
             if (text[i] == '[')
             {
                 int endText = text.IndexOf("](", i + 1);
@@ -1107,85 +815,45 @@ public sealed partial class MainWindow : Window
                     {
                         var linkText = text.Substring(i + 1, endText - (i + 1));
                         var urlStr = text.Substring(endText + 2, endUrl - (endText + 2));
-                        
                         try
                         {
-                            var hyperlink = new Hyperlink { NavigateUri = new Uri(urlStr) };
+                            var hyperlink = new Hyperlink { NavigateUri = new Uri(urlStr), Foreground = linkBrush };
                             hyperlink.Inlines.Add(new Run { Text = linkText });
-                            hyperlink.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 245, 212)); // cyan #00F5D4
                             inlines.Add(hyperlink);
                             i = endUrl + 1;
                             continue;
                         }
-                        catch
-                        {
-                            // Fallback if URL parsing fails
-                        }
+                        catch { }
                     }
                 }
             }
 
-            // Bold **
             if (text.Substring(i).StartsWith("**"))
             {
                 int end = text.IndexOf("**", i + 2);
                 if (end != -1)
                 {
-                    var boldText = text.Substring(i + 2, end - (i + 2));
                     var bold = new Bold();
-                    ParseInlineMarkdown(bold.Inlines, boldText);
+                    ParseInlineMarkdown(bold.Inlines, text.Substring(i + 2, end - (i + 2)), codeBrush, linkBrush);
                     inlines.Add(bold);
                     i = end + 2;
                     continue;
                 }
             }
-            
-            // Bold __
+
             if (text.Substring(i).StartsWith("__"))
             {
                 int end = text.IndexOf("__", i + 2);
                 if (end != -1)
                 {
-                    var boldText = text.Substring(i + 2, end - (i + 2));
                     var bold = new Bold();
-                    ParseInlineMarkdown(bold.Inlines, boldText);
+                    ParseInlineMarkdown(bold.Inlines, text.Substring(i + 2, end - (i + 2)), codeBrush, linkBrush);
                     inlines.Add(bold);
                     i = end + 2;
                     continue;
                 }
             }
 
-            // Italic *
-            if (text[i] == '*' && i + 1 < text.Length && text[i + 1] != '*')
-            {
-                int end = text.IndexOf('*', i + 1);
-                if (end != -1)
-                {
-                    var italicText = text.Substring(i + 1, end - (i + 1));
-                    var italic = new Italic();
-                    ParseInlineMarkdown(italic.Inlines, italicText);
-                    inlines.Add(italic);
-                    i = end + 1;
-                    continue;
-                }
-            }
-
-            // Italic _
-            if (text[i] == '_' && i + 1 < text.Length && text[i + 1] != '_')
-            {
-                int end = text.IndexOf('_', i + 1);
-                if (end != -1)
-                {
-                    var italicText = text.Substring(i + 1, end - (i + 1));
-                    var italic = new Italic();
-                    ParseInlineMarkdown(italic.Inlines, italicText);
-                    inlines.Add(italic);
-                    i = end + 1;
-                    continue;
-                }
-            }
-
-            // Normal text chunk - search starting from k = i + 1 (crucial to prevent infinite loops!)
             int nextSpecial = -1;
             for (int k = i + 1; k < text.Length; k++)
             {
@@ -1201,18 +869,13 @@ public sealed partial class MainWindow : Window
                 inlines.Add(new Run { Text = text.Substring(i) });
                 break;
             }
-            else
-            {
-                if (nextSpecial > i)
-                {
-                    inlines.Add(new Run { Text = text.Substring(i, nextSpecial - i) });
-                }
-                i = nextSpecial;
-            }
+
+            inlines.Add(new Run { Text = text.Substring(i, nextSpecial - i) });
+            i = nextSpecial;
         }
     }
 
-    private bool IsAllDigits(string str)
+    private static bool IsAllDigits(string str)
     {
         if (string.IsNullOrEmpty(str)) return false;
         foreach (char c in str)
@@ -1229,158 +892,148 @@ public sealed partial class MainWindow : Window
 
         if (type == "Mica")
         {
-            // Light theme uses Base (lighter Mica), Standard/Dark use BaseAlt (deeper Mica)
-            var kind = (theme == "Light")
+            var kind = string.Equals(theme, "Light", StringComparison.OrdinalIgnoreCase)
                 ? Microsoft.UI.Composition.SystemBackdrops.MicaKind.Base
                 : Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt;
-            this.SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop { Kind = kind };
+            this.SystemBackdrop = new MicaBackdrop { Kind = kind };
             if (RootGrid != null)
-            {
-                RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            }
+                RootGrid.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         }
         else if (type == "Acrylic")
         {
-            this.SystemBackdrop = new Microsoft.UI.Xaml.Media.DesktopAcrylicBackdrop();
+            this.SystemBackdrop = new DesktopAcrylicBackdrop();
             if (RootGrid != null)
-            {
-                RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            }
+                RootGrid.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         }
         else
         {
             this.SystemBackdrop = null;
             if (RootGrid != null)
             {
-                if (theme == "Light")
-                {
-                    RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 243, 243, 245));
-                }
-                else if (theme == "Amoled")
-                {
-                    RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0));
-                }
+                if (string.Equals(theme, "Light", StringComparison.OrdinalIgnoreCase))
+                    RootGrid.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 244, 245, 247));
+                else if (string.Equals(theme, "Amoled", StringComparison.OrdinalIgnoreCase))
+                    RootGrid.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0));
                 else
-                {
-                    RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 18, 18, 19));
-                }
+                    RootGrid.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 18, 19, 22));
             }
         }
 
-        if (_trayWindow != null)
-        {
-            try { _trayWindow.ApplyBackdropSettings(); } catch {}
-        }
+        _trayWindow?.ApplyBackdropSettings();
     }
 
     private void ApplyThemeResources()
     {
         var theme = SettingsManager.Instance.AppTheme;
         var backdrop = SettingsManager.Instance.AppBackdropType;
+        bool isAmoled = string.Equals(theme, "Amoled", StringComparison.OrdinalIgnoreCase);
 
         void ApplyToDictionary(ResourceDictionary dict)
         {
-            if (theme == "Amoled")
+            if (isAmoled)
             {
-                // Black Graphite (AMOLED) resource overrides - 100% pitch black everywhere
-                dict["WindowBackgroundBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0));
-                dict["TrayWindowBackground"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(30, 0, 0, 0));
-                dict["TrayWindowOpaqueBackground"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0));
-                
-                // Plaques/cards are completely transparent (absence of background)
-                dict["CardBackgroundBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-                dict["CardBorderBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 24, 24, 25));
-                dict["WidgetCardBackgroundBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-                dict["WidgetCardBorderBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 20, 20, 21));
-                dict["ConsoleBackgroundBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0));
-                dict["ConsoleBorderBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 16, 17));
+                dict["WindowBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0));
+                dict["TrayWindowBackground"] = new SolidColorBrush(Windows.UI.Color.FromArgb(230, 0, 0, 0));
+                dict["TrayWindowOpaqueBackground"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0));
+                dict["SurfaceCardBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 10, 10, 12));
+                dict["CardBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 10, 10, 12));
+                dict["CardBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 30, 32, 38));
+                dict["HairlineBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 26, 28, 34));
+                dict["SurfaceElevatedBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 17, 18, 22));
+                dict["WidgetCardBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 17, 18, 22));
+                dict["WidgetCardBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 34, 36, 44));
+                dict["SurfaceSubtleBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 8, 9, 12));
+                dict["ConsoleBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 0, 0));
+                dict["ConsoleBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 24, 26, 32));
+                dict["SecondaryBtnBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 15, 16, 20));
+                dict["SecondaryBtnPointerOverBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 24, 26, 32));
+                dict["SecondaryBtnPressedBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 10, 11, 14));
+                dict["SecondaryBtnBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 36, 39, 48));
 
-                // If backdrop is enabled (Mica/Acrylic), navigation backgrounds must be transparent to let it show through.
-                // If backdrop is disabled, navigation backgrounds must be solid black.
-                var navBackground = (backdrop == "Mica" || backdrop == "Acrylic")
+                var navColor = (backdrop == "Mica" || backdrop == "Acrylic")
                     ? Microsoft.UI.Colors.Transparent
                     : Windows.UI.Color.FromArgb(255, 0, 0, 0);
-
-                var navBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(navBackground);
-                dict["NavigationViewContentBackground"] = navBrush;
-                dict["NavigationViewContentGridBackground"] = navBrush;
-                dict["NavigationViewPaneBackground"] = navBrush;
-                dict["NavigationViewExpandedPaneBackground"] = navBrush;
-                dict["NavigationViewDefaultPaneBackground"] = navBrush;
-                dict["NavigationViewListBackground"] = navBrush;
-                dict["ApplicationPageBackgroundThemeBrush"] = navBrush;
-                dict["TabViewBackground"] = navBrush;
-                dict["TabViewContentBackground"] = navBrush;
-                dict["TabViewHeaderBackground"] = navBrush;
-                dict["TabViewItemHeaderBackground"] = navBrush;
-                dict["TabViewItemHeaderBackgroundSelected"] = navBrush;
-                dict["TabViewItemHeaderBackgroundPointerOver"] = navBrush;
-                dict["TabViewItemHeaderBackgroundPressed"] = navBrush;
+                SetNavBg(dict, new SolidColorBrush(navColor));
             }
             else
             {
-                // Restore default Dark resources
-                dict["WindowBackgroundBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 18, 18, 19));
-                dict["TrayWindowBackground"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(128, 16, 16, 17));
-                dict["TrayWindowOpaqueBackground"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 24, 24, 26));
-                dict["CardBackgroundBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(18, 255, 255, 255));
-                dict["CardBorderBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 47, 47, 47));
-                dict["WidgetCardBackgroundBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 28, 28, 29));
-                dict["WidgetCardBorderBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 37, 37, 38));
-                dict["ConsoleBackgroundBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 12, 12, 12));
-                dict["ConsoleBorderBrush"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 31, 31, 31));
+                dict["WindowBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 18, 19, 22));
+                dict["TrayWindowBackground"] = new SolidColorBrush(Windows.UI.Color.FromArgb(216, 22, 24, 28));
+                dict["TrayWindowOpaqueBackground"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 20, 22, 26));
+                dict["SurfaceCardBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 24, 26, 31));
+                dict["CardBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 24, 26, 31));
+                dict["CardBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 40, 43, 51));
+                dict["HairlineBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 37, 40, 48));
+                dict["SurfaceElevatedBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 31, 34, 41));
+                dict["WidgetCardBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 31, 34, 41));
+                dict["WidgetCardBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 46, 50, 59));
+                dict["SurfaceSubtleBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 20, 22, 27));
+                dict["ConsoleBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 13, 14, 18));
+                dict["ConsoleBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 34, 37, 45));
+                dict["SecondaryBtnBackgroundBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 32, 35, 42));
+                dict["SecondaryBtnPointerOverBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 40, 44, 53));
+                dict["SecondaryBtnPressedBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 26, 29, 35));
+                dict["SecondaryBtnBorderBrush"] = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 50, 54, 66));
 
-                var transBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-                dict["NavigationViewContentBackground"] = transBrush;
-                dict["NavigationViewContentGridBackground"] = transBrush;
-                dict["NavigationViewPaneBackground"] = transBrush;
-                dict["NavigationViewExpandedPaneBackground"] = transBrush;
-                dict["NavigationViewDefaultPaneBackground"] = transBrush;
-                dict["NavigationViewListBackground"] = transBrush;
-                dict["ApplicationPageBackgroundThemeBrush"] = transBrush;
-                dict["TabViewBackground"] = transBrush;
-                dict["TabViewContentBackground"] = transBrush;
-                dict["TabViewHeaderBackground"] = transBrush;
-                dict["TabViewItemHeaderBackground"] = transBrush;
-                dict["TabViewItemHeaderBackgroundSelected"] = transBrush;
-                dict["TabViewItemHeaderBackgroundPointerOver"] = transBrush;
-                dict["TabViewItemHeaderBackgroundPressed"] = transBrush;
+                SetNavBg(dict, new SolidColorBrush(Microsoft.UI.Colors.Transparent));
             }
         }
 
-        // Apply overrides to both theme dictionaries for reliable precedence
         if (Application.Current.Resources.ThemeDictionaries.TryGetValue("Dark", out object? darkObj) && darkObj is ResourceDictionary darkDict)
-        {
             ApplyToDictionary(darkDict);
-        }
         if (Application.Current.Resources.ThemeDictionaries.TryGetValue("Default", out object? defaultObj) && defaultObj is ResourceDictionary defaultDict)
-        {
             ApplyToDictionary(defaultDict);
-        }
+    }
+
+    private static void SetNavBg(ResourceDictionary dict, SolidColorBrush brush)
+    {
+        dict["NavigationViewContentBackground"] = brush;
+        dict["NavigationViewContentGridBackground"] = brush;
+        dict["NavigationViewPaneBackground"] = brush;
+        dict["NavigationViewExpandedPaneBackground"] = brush;
+        dict["NavigationViewDefaultPaneBackground"] = brush;
+        dict["NavigationViewListBackground"] = brush;
+        dict["ApplicationPageBackgroundThemeBrush"] = brush;
+        dict["TabViewBackground"] = brush;
+        dict["TabViewContentBackground"] = brush;
+        dict["TabViewHeaderBackground"] = brush;
+        dict["TabViewItemHeaderBackground"] = brush;
+        dict["TabViewItemHeaderBackgroundSelected"] = brush;
+        dict["TabViewItemHeaderBackgroundPointerOver"] = brush;
+        dict["TabViewItemHeaderBackgroundPressed"] = brush;
     }
 
     public void ApplyThemeSettings()
     {
         var theme = SettingsManager.Instance.AppTheme;
-        ElementTheme elementTheme = (theme == "Light") ? ElementTheme.Light : ElementTheme.Dark;
+        bool isLight = string.Equals(theme, "Light", StringComparison.OrdinalIgnoreCase);
+        ElementTheme elementTheme = isLight ? ElementTheme.Light : ElementTheme.Dark;
 
-        // Apply dynamic resources override
         ApplyThemeResources();
+
+        var hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        int useDark = isLight ? 0 : 1;
+        DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
 
         if (this.Content is FrameworkElement rootElement)
         {
-            // Toggle theme temporarily to force deep resource tree re-evaluation
-            rootElement.RequestedTheme = (elementTheme == ElementTheme.Dark) ? ElementTheme.Light : ElementTheme.Dark;
+            rootElement.RequestedTheme = elementTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
             rootElement.RequestedTheme = elementTheme;
         }
 
-        // Re-apply backdrop with theme-aware Mica variant
         ApplyBackdropSettings();
 
-        // Sync tray theme
+        if (AppUpdateService.LastCheckResult != null)
+            UpdateSidebarStatus(AppUpdateService.LastCheckResult);
+
+        if (!string.IsNullOrEmpty(_lastChangelogMarkdown) && UpdateNotificationOverlay.Visibility == Visibility.Visible)
+            PopulateRichTextBlockWithMarkdown(UpdateChangelogText, _lastChangelogMarkdown);
+
         if (_trayWindow != null)
         {
-            try { _trayWindow.ApplyThemeSettings(); } catch {}
+            try { _trayWindow.ApplyThemeSettings(); } catch { }
         }
+
+        OverlayNotificationWindow.RefreshTheme();
     }
 }

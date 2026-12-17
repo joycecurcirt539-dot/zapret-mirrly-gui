@@ -11,34 +11,133 @@
             </ResourceDictionary.MergedDictionaries>
 
             <ResourceDictionary.ThemeDictionaries>
-                <!-- Default/Dark Theme Resource Dictionary -->
+                <!-- Dark Theme (Default & AMOLED-compatible via runtime MainWindow overrides) -->
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="BrandElectricBrush" Color="#E4E4E7" />
-                    <LinearGradientBrush x:Key="TitleTextGradientBrush" StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#FFFFFF" Offset="0.0" />
-                        <GradientStop Color="#E4E4E7" Offset="0.5" />
-                        <GradientStop Color="#A1A1AA" Offset="1.0" />
-                    </LinearGradientBrush>
-                    <SolidColorBrush x:Key="BrandAlphaBackground" Color="#12FFFFFF" />
-                    <SolidColorBrush x:Key="BrandAlphaBorder" Color="#27272A" />
-                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#141416" />
-                    <SolidColorBrush x:Key="TrayWindowBackground" Color="#1C141416" />
-                    <SolidColorBrush x:Key="TrayWindowOpaqueBackground" Color="#FF141416" />
-                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#1E1E22" />
-                    <SolidColorBrush x:Key="CardBorderBrush" Color="#27272A" />
-                    <SolidColorBrush x:Key="WidgetCardBackgroundBrush" Color="#1E1E22" />
-                    <SolidColorBrush x:Key="WidgetCardBorderBrush" Color="#27272A" />
-                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FAFAFA" />
-                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A1A1AA" />
-                    <SolidColorBrush x:Key="ConsoleBackgroundBrush" Color="#0C0C0E" />
-                    <SolidColorBrush x:Key="ConsoleBorderBrush" Color="#1F1F23" />
-                    <SolidColorBrush x:Key="ConsoleForegroundBrush" Color="#E4E4E7" />
-                    <SolidColorBrush x:Key="IconBorderBackground" Color="#1E1E22" />
-                    <SolidColorBrush x:Key="IconBorderBrush" Color="#27272A" />
-                    <SolidColorBrush x:Key="ConnectTelegramBackground" Color="#1F2A38" />
-                    <SolidColorBrush x:Key="ConnectTelegramBorder" Color="#2D3B4C" />
-                    <SolidColorBrush x:Key="ConnectTelegramForeground" Color="#A6C8FF" />
-                    
+                    <!-- Brand & Accent (Restrained Warm Brass) -->
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#C8A878" />
+                    <SolidColorBrush x:Key="BrandElectricBrush" Color="#C8A878" />
+                    <SolidColorBrush x:Key="BrandAlphaBackground" Color="#1AC8A878" />
+                    <SolidColorBrush x:Key="BrandAlphaBorder" Color="#44C8A878" />
+                    <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#1AC8A878" />
+                    <SolidColorBrush x:Key="BrandAccentBorderBrush" Color="#44C8A878" />
+
+                    <!-- Surfaces & Windows -->
+                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#121316" />
+                    <SolidColorBrush x:Key="TrayWindowBackground" Color="#D816181C" />
+                    <SolidColorBrush x:Key="TrayWindowOpaqueBackground" Color="#FF14161A" />
+                    <SolidColorBrush x:Key="OverlayBackdropBrush" Color="#99090A0D" />
+                    <SolidColorBrush x:Key="SurfaceCardBrush" Color="#181A1F" />
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#181A1F" />
+                    <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#1F2229" />
+                    <SolidColorBrush x:Key="WidgetCardBackgroundBrush" Color="#1F2229" />
+                    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#14161B" />
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#282B33" />
+                    <SolidColorBrush x:Key="HairlineBorderBrush" Color="#252830" />
+                    <SolidColorBrush x:Key="WidgetCardBorderBrush" Color="#2E323B" />
+                    <SolidColorBrush x:Key="ConsoleBackgroundBrush" Color="#0D0E12" />
+                    <SolidColorBrush x:Key="ConsoleBorderBrush" Color="#22252D" />
+                    <SolidColorBrush x:Key="ConsoleForegroundBrush" Color="#DDE1E8" />
+                    <SolidColorBrush x:Key="IconBorderBackground" Color="#1F2229" />
+                    <SolidColorBrush x:Key="IconBorderBrush" Color="#2E323B" />
+
+                    <!-- Typography -->
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F2F3F5" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#9EA4B0" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#6F7682" />
+
+                    <!-- Semantic Status Tokens (AA+ calibrated) -->
+                    <SolidColorBrush x:Key="StatusSuccessBrush" Color="#34D399" />
+                    <SolidColorBrush x:Key="StatusSuccessBgBrush" Color="#1C34D399" />
+                    <SolidColorBrush x:Key="StatusSuccessBorderBrush" Color="#4434D399" />
+                    <SolidColorBrush x:Key="StatusWarningBrush" Color="#FBBF24" />
+                    <SolidColorBrush x:Key="StatusWarningBgBrush" Color="#1CFBBF24" />
+                    <SolidColorBrush x:Key="StatusWarningBorderBrush" Color="#44FBBF24" />
+                    <SolidColorBrush x:Key="StatusDangerBrush" Color="#F87171" />
+                    <SolidColorBrush x:Key="StatusDangerBgBrush" Color="#1CF87171" />
+                    <SolidColorBrush x:Key="StatusDangerBorderBrush" Color="#44F87171" />
+                    <SolidColorBrush x:Key="StatusInfoBrush" Color="#60A5FA" />
+                    <SolidColorBrush x:Key="StatusInfoBgBrush" Color="#1C60A5FA" />
+                    <SolidColorBrush x:Key="StatusInfoBorderBrush" Color="#4460A5FA" />
+                    <SolidColorBrush x:Key="StatusNeutralBrush" Color="#9EA4B0" />
+                    <SolidColorBrush x:Key="StatusNeutralBgBrush" Color="#189EA4B0" />
+                    <SolidColorBrush x:Key="StatusNeutralBorderBrush" Color="#339EA4B0" />
+
+                    <!-- CTA & Button Palette -->
+                    <SolidColorBrush x:Key="PrimaryCtaBackgroundBrush" Color="#C8A878" />
+                    <SolidColorBrush x:Key="PrimaryCtaPointerOverBrush" Color="#D5B88B" />
+                    <SolidColorBrush x:Key="PrimaryCtaPressedBrush" Color="#B29162" />
+                    <SolidColorBrush x:Key="PrimaryCtaDisabledBrush" Color="#3A352D" />
+                    <SolidColorBrush x:Key="PrimaryCtaForegroundBrush" Color="#121316" />
+                    <SolidColorBrush x:Key="PrimaryCtaBorderBrush" Color="#D8BC90" />
+
+                    <SolidColorBrush x:Key="SecondaryBtnBackgroundBrush" Color="#20232A" />
+                    <SolidColorBrush x:Key="SecondaryBtnPointerOverBrush" Color="#282C35" />
+                    <SolidColorBrush x:Key="SecondaryBtnPressedBrush" Color="#1A1D23" />
+                    <SolidColorBrush x:Key="SecondaryBtnBorderBrush" Color="#323642" />
+                    <SolidColorBrush x:Key="SecondaryBtnForegroundBrush" Color="#F2F3F5" />
+
+                    <SolidColorBrush x:Key="ConnectTelegramBackground" Color="#1A2738" />
+                    <SolidColorBrush x:Key="ConnectTelegramBorder" Color="#2C425E" />
+                    <SolidColorBrush x:Key="ConnectTelegramForeground" Color="#8EC2FF" />
+
+                    <!-- Standard WinUI Control Overrides -->
+                    <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#C8A878" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#C8A878" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#D5B88B" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#B29162" />
+                    <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="#3A352D" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#D5B88B" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#C8A878" />
+                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#B29162" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#121316" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#121316" />
+
+                    <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#C8A878" />
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#DEC296" />
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#B29162" />
+
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#C8A878" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#C8A878" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#D5B88B" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#D5B88B" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#B29162" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#B29162" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#121316" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#121316" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#121316" />
+
+                    <SolidColorBrush x:Key="ButtonBackground" Color="#20232A" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#282C35" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#191C22" />
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#17191E" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#303440" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#444A59" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#2A2E38" />
+                    <SolidColorBrush x:Key="ButtonForeground" Color="#F2F3F5" />
+                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#DDE1E8" />
+                    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#5F6572" />
+
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#C8A878" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#D5B88B" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#B29162" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#3A352D" />
+                    <SolidColorBrush x:Key="AccentButtonForeground" Color="#121316" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#121316" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#121316" />
+                    <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="#D8BC90" />
+
+                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#C8A878" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#D5B88B" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#B29162" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#121316" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#121316" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#121316" />
+
+                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#C8A878" />
+                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#D5B88B" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#C8A878" />
+
                     <!-- NavigationView transparent overrides -->
                     <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                     <SolidColorBrush x:Key="NavigationViewContentGridBackground" Color="Transparent" />
@@ -55,34 +154,133 @@
                     <SolidColorBrush x:Key="TabViewItemHeaderBackgroundPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="TabViewItemHeaderBackgroundPressed" Color="Transparent" />
                 </ResourceDictionary>
-                
-                <!-- Light Theme Resource Dictionary -->
+
+                <!-- Light Theme -->
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="BrandElectricBrush" Color="#8B7E66" />
-                    <LinearGradientBrush x:Key="TitleTextGradientBrush" StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#2C2825" Offset="0.0" />
-                        <GradientStop Color="#5C554B" Offset="0.5" />
-                        <GradientStop Color="#8B7E66" Offset="1.0" />
-                    </LinearGradientBrush>
-                    <SolidColorBrush x:Key="BrandAlphaBackground" Color="#128B7E66" />
-                    <SolidColorBrush x:Key="BrandAlphaBorder" Color="#258B7E66" />
-                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFF3F3F5" />
-                    <SolidColorBrush x:Key="TrayWindowBackground" Color="#40FFFFFF" />
-                    <SolidColorBrush x:Key="TrayWindowOpaqueBackground" Color="#FFF5F5F7" />
-                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#0C000000" />
-                    <SolidColorBrush x:Key="CardBorderBrush" Color="#E5E5E7" />
-                    <SolidColorBrush x:Key="WidgetCardBackgroundBrush" Color="#FFEBEBED" />
-                    <SolidColorBrush x:Key="WidgetCardBorderBrush" Color="#FFDCDCE0" />
-                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1C1C1E" />
-                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#8B7E66" />
-                    <SolidColorBrush x:Key="ConsoleBackgroundBrush" Color="#FFEBEBED" />
-                    <SolidColorBrush x:Key="ConsoleBorderBrush" Color="#FFDCDCE0" />
-                    <SolidColorBrush x:Key="ConsoleForegroundBrush" Color="#3E3A33" />
-                    <SolidColorBrush x:Key="IconBorderBackground" Color="#FFEBEBED" />
-                    <SolidColorBrush x:Key="IconBorderBrush" Color="#FFDCDCE0" />
-                    <SolidColorBrush x:Key="ConnectTelegramBackground" Color="#E3EDFA" />
-                    <SolidColorBrush x:Key="ConnectTelegramBorder" Color="#B6D0F2" />
-                    <SolidColorBrush x:Key="ConnectTelegramForeground" Color="#00458E" />
+                    <!-- Brand & Accent (Deep Bronze/Brass with high Light-mode contrast) -->
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="BrandElectricBrush" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="BrandAlphaBackground" Color="#168C6B3F" />
+                    <SolidColorBrush x:Key="BrandAlphaBorder" Color="#3A8C6B3F" />
+                    <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#168C6B3F" />
+                    <SolidColorBrush x:Key="BrandAccentBorderBrush" Color="#3A8C6B3F" />
+
+                    <!-- Surfaces & Windows -->
+                    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F4F5F7" />
+                    <SolidColorBrush x:Key="TrayWindowBackground" Color="#EBF7F8FA" />
+                    <SolidColorBrush x:Key="TrayWindowOpaqueBackground" Color="#FFF7F8FA" />
+                    <SolidColorBrush x:Key="OverlayBackdropBrush" Color="#770F1218" />
+                    <SolidColorBrush x:Key="SurfaceCardBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#EFEFF3" />
+                    <SolidColorBrush x:Key="WidgetCardBackgroundBrush" Color="#EFEFF3" />
+                    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#EAECEF" />
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#D9DCE2" />
+                    <SolidColorBrush x:Key="HairlineBorderBrush" Color="#E2E4E9" />
+                    <SolidColorBrush x:Key="WidgetCardBorderBrush" Color="#CFD3DC" />
+                    <SolidColorBrush x:Key="ConsoleBackgroundBrush" Color="#F0F1F4" />
+                    <SolidColorBrush x:Key="ConsoleBorderBrush" Color="#D5D8DF" />
+                    <SolidColorBrush x:Key="ConsoleForegroundBrush" Color="#1F2329" />
+                    <SolidColorBrush x:Key="IconBorderBackground" Color="#ECEEF2" />
+                    <SolidColorBrush x:Key="IconBorderBrush" Color="#D5D8DF" />
+
+                    <!-- Typography -->
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#17191E" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#555C69" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#767D8A" />
+
+                    <!-- Semantic Status Tokens (AA+ on light surfaces) -->
+                    <SolidColorBrush x:Key="StatusSuccessBrush" Color="#0F8A5F" />
+                    <SolidColorBrush x:Key="StatusSuccessBgBrush" Color="#180F8A5F" />
+                    <SolidColorBrush x:Key="StatusSuccessBorderBrush" Color="#440F8A5F" />
+                    <SolidColorBrush x:Key="StatusWarningBrush" Color="#B45309" />
+                    <SolidColorBrush x:Key="StatusWarningBgBrush" Color="#18B45309" />
+                    <SolidColorBrush x:Key="StatusWarningBorderBrush" Color="#44B45309" />
+                    <SolidColorBrush x:Key="StatusDangerBrush" Color="#C92A2A" />
+                    <SolidColorBrush x:Key="StatusDangerBgBrush" Color="#18C92A2A" />
+                    <SolidColorBrush x:Key="StatusDangerBorderBrush" Color="#44C92A2A" />
+                    <SolidColorBrush x:Key="StatusInfoBrush" Color="#1D5FC2" />
+                    <SolidColorBrush x:Key="StatusInfoBgBrush" Color="#181D5FC2" />
+                    <SolidColorBrush x:Key="StatusInfoBorderBrush" Color="#441D5FC2" />
+                    <SolidColorBrush x:Key="StatusNeutralBrush" Color="#555C69" />
+                    <SolidColorBrush x:Key="StatusNeutralBgBrush" Color="#15555C69" />
+                    <SolidColorBrush x:Key="StatusNeutralBorderBrush" Color="#33555C69" />
+
+                    <!-- CTA & Button Palette -->
+                    <SolidColorBrush x:Key="PrimaryCtaBackgroundBrush" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="PrimaryCtaPointerOverBrush" Color="#795B34" />
+                    <SolidColorBrush x:Key="PrimaryCtaPressedBrush" Color="#654B2A" />
+                    <SolidColorBrush x:Key="PrimaryCtaDisabledBrush" Color="#D2CCC4" />
+                    <SolidColorBrush x:Key="PrimaryCtaForegroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="PrimaryCtaBorderBrush" Color="#7A5D36" />
+
+                    <SolidColorBrush x:Key="SecondaryBtnBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SecondaryBtnPointerOverBrush" Color="#F0F1F4" />
+                    <SolidColorBrush x:Key="SecondaryBtnPressedBrush" Color="#E4E6EB" />
+                    <SolidColorBrush x:Key="SecondaryBtnBorderBrush" Color="#CFD3DC" />
+                    <SolidColorBrush x:Key="SecondaryBtnForegroundBrush" Color="#17191E" />
+
+                    <SolidColorBrush x:Key="ConnectTelegramBackground" Color="#E4EEFA" />
+                    <SolidColorBrush x:Key="ConnectTelegramBorder" Color="#ADC9EB" />
+                    <SolidColorBrush x:Key="ConnectTelegramForeground" Color="#0E4B8A" />
+
+                    <!-- Standard WinUI Control Overrides -->
+                    <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#795B34" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#654B2A" />
+                    <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="#D2CCC4" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#795B34" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#654B2A" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#FFFFFF" />
+
+                    <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#654B2A" />
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#543D21" />
+
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#795B34" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#795B34" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#654B2A" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#654B2A" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+
+                    <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F0F1F4" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E4E6EB" />
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#ECEEF2" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#CFD3DC" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#B6BCC8" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#A0A7B5" />
+                    <SolidColorBrush x:Key="ButtonForeground" Color="#17191E" />
+                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#000000" />
+                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#17191E" />
+                    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#9399A6" />
+
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#795B34" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#654B2A" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#D2CCC4" />
+                    <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="#7A5D36" />
+
+                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#795B34" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#654B2A" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+
+                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#8C6B3F" />
+                    <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#795B34" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#8C6B3F" />
 
                     <!-- NavigationView transparent overrides -->
                     <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
@@ -102,104 +300,306 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <Color x:Key="BrandIndigoColor">#2B2B2B</Color>
-            <Color x:Key="BrandElectricColor">#A79A83</Color>
-            <Color x:Key="SystemAccentColor">#8D8577</Color>
-            <Color x:Key="SystemAccentColorDark1">#746D62</Color>
-            <Color x:Key="SystemAccentColorDark2">#5E584F</Color>
-            <Color x:Key="SystemAccentColorDark3">#49443D</Color>
-            <Color x:Key="SystemAccentColorLight1">#A79A83</Color>
-            <Color x:Key="SystemAccentColorLight2">#C0B49F</Color>
-            <Color x:Key="SystemAccentColorLight3">#D8D0C0</Color>
-            
-            <SolidColorBrush x:Key="BrandIndigoBrush" Color="#8D8577" />
-            <SolidColorBrush x:Key="DeepIndigoBrush" Color="#050505" />
-            <SolidColorBrush x:Key="ElectricBlueBrush" Color="#A79A83" />
-            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#6E675C" />
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#5C564D" />
-            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#49443D" />
-            <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="#34322E" />
-            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#D8D0C0" />
-            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#C0B49F" />
-            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#A79A83" />
-            <SolidColorBrush x:Key="AccentTextFillColorDisabledBrush" Color="#77736B" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#F6F2EA" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#F6F2EA" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorDisabledBrush" Color="#9A9488" />
-            
-            <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#1F1F1F" />
-            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#2F2F2F" />
-            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3E3B35" />
-            <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#565044" />
-            <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#34312C" />
-            <SolidColorBrush x:Key="AccentButtonBackground" Color="#4E483E" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#6E675C" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#3D3830" />
-            <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="#45423B" />
-            
-            <SolidColorBrush x:Key="SystemFillColorSuccessBrush" Color="#C0B49F" />
-            <SolidColorBrush x:Key="SystemFillColorCautionBrush" Color="#A79A83" />
-            <SolidColorBrush x:Key="SystemFillColorCriticalBrush" Color="#8D8577" />
-            <SolidColorBrush x:Key="SystemFillColorSuccessBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="SystemFillColorCautionBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="SystemFillColorCriticalBackgroundBrush" Color="Transparent" />
-
             <!-- Layout Tokens -->
-            <Thickness x:Key="PagePadding">32,24,32,32</Thickness>
-            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+            <Thickness x:Key="PagePadding">24,16,24,20</Thickness>
+            <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
             <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
-            <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
+            <CornerRadius x:Key="CardCornerRadius">10</CornerRadius>
 
             <!-- Typography -->
             <Style x:Key="PremiumPageTitleStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="22" />
+                <Setter Property="FontSize" Value="20" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Margin" Value="0,0,0,8" />
             </Style>
 
             <Style x:Key="PremiumSubtitleStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="14" />
-                <Setter Property="Opacity" Value="0.82" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{ThemeResource TextSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
-            <Style x:Key="MirrlyTextLargeStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="18" />
+            <Style x:Key="SectionEyebrowStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Opacity" Value="0.86" />
+                <Setter Property="Foreground" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="CharacterSpacing" Value="40" />
+            </Style>
+
+            <Style x:Key="MirrlyTextLargeStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="MirrlyTextMediumStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="14" />
-                <Setter Property="Opacity" Value="0.82" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="MirrlyTextSmallStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="Opacity" Value="0.64" />
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Foreground" Value="{ThemeResource TextSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
-            <!-- Glass Card Design -->
+            <!-- Hairline Divider -->
+            <Style x:Key="HairlineDividerStyle" TargetType="Border">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="Background" Value="{ThemeResource HairlineBorderBrush}" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+
+            <!-- Grouped Surface Container -->
             <Style x:Key="GlassCardStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource CardBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
-                <Setter Property="Padding" Value="20" />
+                <Setter Property="Padding" Value="16" />
             </Style>
 
+            <!-- TextBox style (explicitly resolves missing MirrlyTextBoxStyle crash) -->
+            <Style x:Key="MirrlyTextBoxStyle" TargetType="TextBox">
+                <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="Padding" Value="10,6" />
+                <Setter Property="MinHeight" Value="32" />
+            </Style>
+
+            <!-- Primary CTA Button (100% theme-aware, clean visual states) -->
             <Style x:Key="PremiumAccentButtonStyle" TargetType="Button">
                 <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
-                <Setter Property="Padding" Value="16,8" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderBrush" Value="#3F3F46" />
+                <Setter Property="Padding" Value="14,7" />
+                <Setter Property="MinHeight" Value="34" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource PrimaryCtaForegroundBrush}" />
+                <Setter Property="Background" Value="{ThemeResource PrimaryCtaBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource PrimaryCtaBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Foreground" Value="#FAFAFA" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="RootGrid"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Background">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PrimaryCtaPointerOverBrush}" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Background">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PrimaryCtaPressedBrush}" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="0.45" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter x:Name="ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Secondary Button (clean outline & subtle surface) -->
+            <Style x:Key="SecondaryActionButtonStyle" TargetType="Button">
+                <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+                <Setter Property="Padding" Value="12,6" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="Foreground" Value="{ThemeResource SecondaryBtnForegroundBrush}" />
+                <Setter Property="Background" Value="{ThemeResource SecondaryBtnBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource SecondaryBtnBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="RootGrid"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Background">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SecondaryBtnPointerOverBrush}" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Background">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SecondaryBtnPressedBrush}" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="0.45" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter x:Name="ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Subtle Danger Action Button -->
+            <Style x:Key="DangerActionButtonStyle" TargetType="Button">
+                <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+                <Setter Property="Padding" Value="12,6" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="Foreground" Value="{ThemeResource StatusDangerBrush}" />
+                <Setter Property="Background" Value="{ThemeResource StatusDangerBgBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource StatusDangerBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="RootGrid"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="0.88" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="0.72" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="0.4" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter x:Name="ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Custom Tile Button preserving caller-assigned Background & BorderBrush on hover/press -->
+            <Style x:Key="TileButtonStyle" TargetType="Button">
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="UseSystemFocusVisuals" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="RootGrid"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="0.90" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="0.80" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <Storyboard>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="0.45" />
+                                                </ObjectAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter x:Name="ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

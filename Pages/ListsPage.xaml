@@ -5,130 +5,157 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:local="using:ZapretMirrlyGUI.Pages"
+    xmlns:services="using:ZapretMirrlyGUI.Services"
     mc:Ignorable="d"
     NavigationCacheMode="Required">
 
-    <Grid>
+    <Grid Padding="{StaticResource PagePadding}" ColumnSpacing="18">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="244" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Left Column: Master List Metadata Sidebar -->
-        <Grid Grid.Column="0" x:Name="ListsSidebarGrid" Background="Transparent" BorderThickness="0" Padding="12,16">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+        <!-- Left Column: Lists Selector -->
+        <Border Grid.Column="0" x:Name="ListsSidebarGrid" Style="{StaticResource GlassCardStyle}" Padding="10">
+            <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                <StackPanel Grid.Row="0" Padding="6,4,6,0" Spacing="2">
+                    <TextBlock Text="СПИСКИ ПРАВИЛ" Style="{StaticResource SectionEyebrowStyle}" />
+                    <TextBlock Text="Домены и исключения DPI" Style="{StaticResource MirrlyTextSmallStyle}" />
+                </StackPanel>
 
-            <!-- Sidebar Title -->
-            <StackPanel Grid.Row="0" Margin="4,24,4,12" Spacing="2">
-                <TextBlock Text="Списки доменов" Style="{StaticResource MirrlyTextLargeStyle}" FontSize="15" FontWeight="Bold" />
-                <TextBlock Text="Настройка файлов правил DPI" Style="{StaticResource MirrlyTextSmallStyle}" FontSize="11" Opacity="0.6" />
-            </StackPanel>
+                <ListView Grid.Row="1"
+                          x:Name="ListsSidebarListView"
+                          ItemsSource="{x:Bind ViewModel.ListMetadata, Mode=OneWay}"
+                          SelectedItem="{x:Bind ViewModel.ActiveItem, Mode=TwoWay}"
+                          SelectionMode="Single">
+                    <ListView.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Dark">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#18FFFFFF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#24C8A878" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#30C8A878" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#38C8A878" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#F2F3F5" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="#F2F3F5" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Light">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#0C000000" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#1F8C6B3F" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#2A8C6B3F" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#348C6B3F" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#17191E" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="#17191E" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                            <local:StringToGeometryConverter x:Key="StringToGeoConverter" />
+                        </ResourceDictionary>
+                    </ListView.Resources>
 
-            <!-- Sidebar Metadata ListView -->
-            <ListView Grid.Row="1" x:Name="ListsSidebarListView" ItemsSource="{x:Bind ViewModel.ListMetadata, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.ActiveItem, Mode=TwoWay}" SelectionMode="Single">
-                <ListView.Resources>
-                    <ResourceDictionary>
-                        <ResourceDictionary.ThemeDictionaries>
-                            <ResourceDictionary x:Key="Dark">
-                                <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#12FFFFFF" />
-                                <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#1CFFFFFF" />
-                                <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#22FFFFFF" />
-                                <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#28FFFFFF" />
-                                <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#00F5D4" />
-                                <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="#00F5D4" />
-                                <SolidColorBrush x:Key="ListsSidebarTextForeground" Color="#F4F4F5" />
-                            </ResourceDictionary>
-                            <ResourceDictionary x:Key="Light">
-                                <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#08000000" />
-                                <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#12000000" />
-                                <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#18000000" />
-                                <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#1C000000" />
-                                <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#8B7E66" />
-                                <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="#8B7E66" />
-                                <SolidColorBrush x:Key="ListsSidebarTextForeground" Color="#1C1C1E" />
-                            </ResourceDictionary>
-                        </ResourceDictionary.ThemeDictionaries>
-                        
-                        <CornerRadius x:Key="ListViewItemCornerRadius">6</CornerRadius>
-                        <local:StringToGeometryConverter x:Key="StringToGeoConverter" />
-                    </ResourceDictionary>
-                </ListView.Resources>
-                
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="12,10,12,10" />
-                        <Setter Property="CornerRadius" Value="6" />
-                        <Setter Property="Margin" Value="0,2,0,2" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    </Style>
-                </ListView.ItemContainerStyle>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="10,8" />
+                            <Setter Property="CornerRadius" Value="6" />
+                            <Setter Property="Margin" Value="0,1" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
 
-                <ListView.ItemTemplate>
-                    <DataTemplate>
-                        <Grid ColumnDefinitions="Auto,*">
-                            <Viewbox Grid.Column="0" Width="16" Height="16" Margin="0,0,12,0" VerticalAlignment="Center">
-                                <Path Data="{Binding IconData, Converter={StaticResource StringToGeoConverter}}" Fill="#8A8A8F" Stretch="Uniform" />
-                            </Viewbox>
-                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding DisplayName}"
-                                           FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{ThemeResource ListsSidebarTextForeground}" />
-                                <TextBlock Text="{Binding FileName}"
-                                           FontSize="10.5" Opacity="0.5"
-                                           Foreground="#8A8A8F" />
-                            </StackPanel>
-                        </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-        </Grid>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <Viewbox Grid.Column="0" Width="15" Height="15" VerticalAlignment="Center">
+                                    <Path Data="{Binding IconData, Converter={StaticResource StringToGeoConverter}}" Fill="{ThemeResource TextSecondaryBrush}" Stretch="Uniform" />
+                                </Viewbox>
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding FileName}" FontSize="10.5" FontFamily="Consolas" Foreground="{ThemeResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Border>
 
         <!-- Right Column: Editor Workspace -->
-        <Grid Grid.Column="1" x:Name="ListsEditorGrid" Padding="{StaticResource PagePadding}">
+        <Grid Grid.Column="1" x:Name="ListsEditorGrid" RowSpacing="12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- 1. Header & Actions Area -->
-            <Grid Grid.Row="0" Margin="0,40,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <!-- Header & Inline Search -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="ActiveListTitleTextBlock" Text="{x:Bind ViewModel.ActiveFileName, Mode=OneWay}" Style="{StaticResource PremiumPageTitleStyle}" FontFamily="Consolas" />
+                    <TextBlock x:Name="ActiveListSubtitleTextBlock" Text="{x:Bind ViewModel.ActiveDescription, Mode=OneWay}" Style="{StaticResource PremiumSubtitleStyle}" />
+                </StackPanel>
 
-                <!-- Title Details -->
-                <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,16,0">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock x:Name="ActiveListTitleTextBlock" Text="{x:Bind ViewModel.ActiveFileName, Mode=OneWay}" Style="{StaticResource MirrlyTextLargeStyle}" Foreground="{ThemeResource BrandElectricBrush}" FontWeight="Bold" />
-                    </StackPanel>
-                    <TextBlock x:Name="ActiveListSubtitleTextBlock" Text="{x:Bind ViewModel.ActiveDescription, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.8" TextWrapping="Wrap" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBox x:Name="ListSearchBox"
+                             Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource MirrlyTextBoxStyle}"
+                             Width="200"
+                             PlaceholderText="Поиск домена или IP..." />
+                    <Button x:Name="FindNextButton" Click="FindNextButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Перейти к первому совпадению">
+                        <FontIcon Glyph="&#xE721;" FontSize="12.5" />
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.OpenListsFolderCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Открыть папку lists">
+                        <FontIcon Glyph="&#xE8B7;" FontSize="12.5" />
+                    </Button>
                 </StackPanel>
             </Grid>
 
-            <!-- 2. Central Editor Frame -->
-            <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="4">
-                <TextBox x:Name="ListEditorTextBox" Text="{x:Bind ViewModel.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="13" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" />
+            <!-- Central Editor -->
+            <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Background="{ThemeResource ConsoleBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" Padding="6">
+                <TextBox x:Name="ListEditorTextBox"
+                         Text="{x:Bind ViewModel.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="True"
+                         TextWrapping="NoWrap"
+                         FontFamily="Consolas"
+                         FontSize="12.5"
+                         Foreground="{ThemeResource ConsoleForegroundBrush}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    <TextBox.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked" />
+                    </TextBox.KeyboardAccelerators>
+                </TextBox>
             </Border>
 
-            <!-- 3. Save & Revert Buttons -->
-            <Grid Grid.Row="2" Margin="0,16,0,0" ColumnDefinitions="*,Auto,Auto">
-                <TextBlock Grid.Column="0" x:Name="ListSaveStatusTextBlock" Text="{x:Bind ViewModel.StatusInfo, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" VerticalAlignment="Center" Foreground="{ThemeResource BrandElectricBrush}" />
+            <!-- Footer Bar -->
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <TextBlock x:Name="ListSaveStatusTextBlock" Text="{x:Bind ViewModel.StatusInfo, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" Foreground="{ThemeResource BrandAccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.SearchMatchInfo, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
 
-                <Button Grid.Column="1" x:Name="RevertButton" Command="{x:Bind ViewModel.ResetCurrentFileCommand}" Margin="0,0,8,0" Height="36">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="Сбросить" />
-                    </StackPanel>
+                <Border Grid.Column="1" x:Name="ListsInlineBanner" Visibility="Collapsed" BorderThickness="1" CornerRadius="6" Padding="10,4" VerticalAlignment="Center">
+                    <TextBlock x:Name="ListsInlineLabel" FontSize="11.5" FontWeight="SemiBold" />
+                </Border>
+
+                <Button Grid.Column="2"
+                        x:Name="RevertButton"
+                        Command="{x:Bind ViewModel.ResetCurrentFileCommand}"
+                        IsEnabled="{x:Bind ViewModel.IsModified, Mode=OneWay}"
+                        services:MotionBehavior.PressScale="True"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Height="34">
+                    <TextBlock Text="Сбросить" />
                 </Button>
 
-                <Button Grid.Column="2" x:Name="SaveChangesButton" Command="{x:Bind ViewModel.SaveCurrentFileCommand}" Style="{StaticResource PremiumAccentButtonStyle}" Height="36">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="Сохранить список" />
-                    </StackPanel>
+                <Button Grid.Column="3"
+                        x:Name="SaveChangesButton"
+                        Click="SaveChangesButton_Click"
+                        services:MotionBehavior.PressScale="True"
+                        Style="{StaticResource PremiumAccentButtonStyle}"
+                        Height="34">
+                    <TextBlock Text="Сохранить список" />
                 </Button>
             </Grid>
         </Grid>

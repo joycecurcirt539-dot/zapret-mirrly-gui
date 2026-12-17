@@ -4,19 +4,17 @@
 
 # Zapret Mirrly GUI для Windows
 
-РАЗРАБОТКА ВРЕМЕННО ПРИОСТАНОВЛЕНА, ОСНОВНОЙ УПОР НА Mirrly TG Proxy.
-
-**Современное графическое решение (WinUI 3 / .NET 10) для автоматического обхода DPI-блокировок YouTube, Discord и системного проксирования Telegram (TgWsProxy) в один клик без системного VPN**
+**Графическое приложение (WinUI 3 / .NET 10) для управления DPI-обходом `zapret2` (`winws2.exe`, Flowseal v2.0.0) и нативным прокси Telegram на базе `mirrlyengine` (Rust)**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-1E293B?logo=windows&logoColor=0078D6)](https://www.microsoft.com/windows)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-1E293B?logo=dotnet&logoColor=512BD4)](https://dotnet.microsoft.com)
 [![C# 13](https://img.shields.io/badge/C%23-13.0-1E293B?logo=csharp&logoColor=239120)](https://docs.microsoft.com/dotnet/csharp/)
 [![WinUI 3](https://img.shields.io/badge/UI-WinUI%203%20(Fluent)-1E293B?logo=windows&logoColor=005A9E)](https://learn.microsoft.com/windows/apps/winui/winui3/)
 [![WinDivert](https://img.shields.io/badge/Kernel-WinDivert-1E293B?logo=cplusplus&logoColor=00599C)](https://reqcrypt.org/windivert.html)
-[![Zapret Engine](https://img.shields.io/badge/zapret-Flowseal%20v1.10.3-1E293B?logo=github&logoColor=F5A623)](https://github.com/Flowseal/zapret-discord-youtube)
-[![Cloudflare](https://img.shields.io/badge/Cloudflare-Anycast%20CDN-1E293B?logo=cloudflare&logoColor=F38020)](https://cloudflare.com)
+[![Zapret Engine](https://img.shields.io/badge/zapret2-Flowseal%20v2.0.0-1E293B?logo=github&logoColor=F5A623)](https://github.com/Flowseal/zapret-discord-youtube)
+[![mirrlyengine](https://img.shields.io/badge/Proxy-mirrlyengine%20(Rust)-1E293B?logo=rust&logoColor=DEA584)](https://github.com/joycecurcirt539-dot/mirrlyengine)
 <br/>
-[![Version](https://img.shields.io/badge/Релиз-v1.2.0-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
+[![Version](https://img.shields.io/badge/Релиз-v2.0.0-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
 [![Genesis](https://img.shields.io/badge/Генезис-20.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/joycecurcirt539-dot/zapret-mirrly-gui/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
 [![Stars](https://img.shields.io/github/stars/joycecurcirt539-dot/zapret-mirrly-gui?color=1E293B&logo=github&logoColor=F5A623)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/stargazers)
@@ -28,7 +26,7 @@
 [![Changelog](https://img.shields.io/badge/CHANGELOG-1E293B)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/MIT-1E293B)](LICENSE)
 
-*Интеллектуальная маршрутизация и десинхронизация пакетов DPI (zapret winws), нативный движок TgWsProxy (.NET 10 / AES-NI / WsPool) и интеграция со стратегиями Flowseal 1.10.3. Полная автономность (Self-Contained) без необходимости установки сторонних рантаймов и без перенаправления пользовательского трафика на внешние VPN-серверы.*
+*Маршрутизация и десинхронизация пакетов DPI (`zapret2` / `winws2.exe` с Lua-стратегиями Flowseal v2.0.0) и нативный Rust-движок `mirrlyengine.dll` (MTProto + SOCKS5, Auto-Pilot, DoH, Anycast CDN). Полная автономность (Self-Contained) без установки сторонних рантаймов и без перенаправления трафика на внешние VPN-серверы.*
 
 <br/>
 
@@ -49,7 +47,7 @@
 3. [Технический принцип работы](#2-технический-принцип-работы)
 4. [Архитектура системы](#3-архитектура-системы)
 5. [Ключевые возможности и модули](#4-ключевые-возможности-и-модули)
-6. [Обзор пресетов и стратегий обхода (v1.10.3)](#5-обзор-пресетов-и-стратегий-обхода-v1103)
+6. [Обзор пресетов и стратегий обхода (Flowseal v2.0.0)](#5-обзор-пресетов-и-стратегий-обхода-flowseal-v200)
 7. [Галерея интерфейса](#6-галерея-интерфейса)
 8. [Быстрый старт и установка](#7-быстрый-старт-и-установка)
 9. [Конфигурация и параметры](#8-конфигурация-и-параметры)
@@ -84,19 +82,18 @@
 
 ## 1. Что такое Zapret Mirrly GUI
 
-**Zapret Mirrly GUI** — мощное и удобное Windows-приложение на базе WinUI 3, объединяющее передовые возможности низкоуровневого DPI-обходчика `zapret` (актуальные стратегии Flowseal v1.10.3) и высокопроизводительного C# WebSocket-прокси для Telegram.
+**Zapret Mirrly GUI** — Windows-приложение на базе WinUI 3, объединяющее движок обхода DPI `zapret2` (`winws2.exe`, сборка Flowseal v2.0.0) и нативный прокси-движок Telegram `mirrlyengine` (Rust).
 
-Вместо запуска разрозненных `.bat` файлов и ручной правки списков, пользователь получает готовую экосистему с управлением службой автозапуска Windows, интеллектуальной диагностикой, редактором доменов и информативным треем.
+Вместо запуска разрозненных `.bat`-файлов и ручной правки списков приложение предоставляет управление службой автозапуска Windows, диагностику по стандарту Flowseal v2.0.0, редактор списков доменов и интерактивный системный трей.
 
-### Что умеет приложение:
+### Основные возможности:
 
-* **Полный обход DPI для YouTube и Discord**: десинхронизация пакетов, FakeTLS, multisplit и обход блокировок видеопотоков (GVT/Googlevideo) и голосовых серверов Discord (UDP/STUN).
-* **Встроенный Telegram WS Proxy (TgWsProxy)**: локальный MTProto/SOCKS5 прокси-сервер на чистом C# (.NET 10) с поддержкой Anycast пулов (20 узлов), ротацией Cloudflare Workers и аппаратным шифрованием AES-NI.
-* **Управление службой Windows в 1 клик**: установка, запуск, остановка и чистое удаление системной службы `winws` через нативные Win32 Service API без `sc.exe`.
-* **Актуальная база пресетов Flowseal 1.10.3**: полная поддержка стратегий `ALT13`, `general (EXP)`, `ALT1`–`ALT12`, `FAKE TLS AUTO`, `SIMPLE FAKE`, а также кастомных диапазонов портов `GameFilter`.
-* **Интерактивная диагностика**: автоматическая проверка драйвера WinDivert, сетевых служб (BFE, DNS), доступности ключевых веб-ресурсов и выявление типа DPI-блокировки.
-* **Трей-менеджер нового поколения**: быстрое меню по левому клику (виджет статуса) и расширенное контекстное меню по правому клику.
-* **Полная портативность (Single-File EXE)**: все компоненты (среда .NET 10, драйвер `WinDivert`, бинарники `winws.exe`, списки) упакованы в один файл.
+* **Обход DPI для YouTube и Discord (`zapret2` / `winws2.exe`)**: Lua-десинхронизация пакетов, режим `YouTube WS` (`disabled`, `ws-fake`, `ws-disorder`, `ws-disorder2`), замена активных UDP-фейков (`ACTIVE_DISCORD_UDP.bin`, `ACTIVE_GAME_UDP.bin`) и стратегии `ALT1`–`ALT14`, `FAKE TLS AUTO ALT1`–`ALT4`, `EXP`, `SIMPLE FAKE`.
+* **Нативный Telegram Proxy на `mirrlyengine` (Rust)**: локальный сервер `MTProto` и `SOCKS5` (`Flowseal Anycast CDN` / `Cloudflare Worker`), `Auto-Pilot` (`Manual`, `Full Auto`, `Emergency Rescue`), встроенный DoH-резолвер, профили TLS-отпечатков, 3-plane телеметрия (`Сеть`, `Чаты`, `Медиа`) и калибровка.
+* **Управление службой Windows**: установка с `--chdir` и относительными путями, запуск, остановка и удаление системной службы `zapret` через Win32 Service API.
+* **Диагностика Flowseal v2.0.0**: тестирование стратегий с изоляцией от системного/локального прокси (`curl -q --noproxy *`), режим `DPI Checker (TCP 16-20)` с поддержкой `suite.v2.json` и кастомного хоста, сохранение отчетов в `zapret/utils/test results/`, а также 16 системных проверок (`BFE`, `WinDivert64.sys`, `Proxy`, `TCP Timestamps`, `AdGuard`, `Killer`, `Intel Connectivity`, `Check Point`, `SmartByte`, `VPN`, `DoH`, `hosts`, пути с кириллицей/OneDrive, конфликты драйвера) и очистка кэша Discord (`Stable`, `PTB`, `Canary`, `Development`).
+* **Редактор списков**: поддержка системных и пользовательских списков (`list-general-user.txt`, `list-exclude-user.txt`, `ipset-exclude-user.txt`, `list-general.txt`, `list-google.txt`, `list-exclude.txt`, `ipset-all.txt`, `ipset-exclude.txt`).
+* **Автономный Single-File EXE**: .NET 10, `mirrlyengine.dll`, `winws2.exe`, Lua-скрипты и списки упакованы в единый исполняемый файл.
 
 ---
 
@@ -159,22 +156,22 @@ flowchart TD
     end
 
     subgraph ServiceLayer ["2. Сервисный слой (.NET 10 MVVM)"]
-        ZapretSvc["ZapretService<br/>Управление процессами и мониторинг winws"]
-        PresetMgr["PresetManager<br/>Парсер аргументов .bat Flowseal 1.10.3"]
+        ZapretSvc["ZapretService<br/>Управление winws2.exe и службой zapret"]
+        PresetMgr["PresetManager<br/>Парсер zapret2 .bat, YouTube WS, GameFilter, Fakes"]
         Win32Svc["Win32ServiceManager<br/>Нативный контроль служб Windows"]
-        DiagEngine["DiagnosticEngine<br/>Асинхронная проверка TCP/TLS/DNS"]
-        TgWsSvc["TgWsProxyService<br/>Оркестратор Telegram WebSocket сервера"]
+        DiagEngine["DiagnosticEngine & SystemDiagnosticsService<br/>Тесты стратегий (noproxy) и 16 проверок системы"]
+        TgWsSvc["TgWsProxyService & MirrlyEngineNative<br/>P/Invoke мост к mirrlyengine.dll"]
     end
 
-    subgraph TgWsEngine ["3. Высокопроизводительное ядро TgWsProxy"]
-        TgServer["TgWsProxyServer (TCP Listener 127.0.0.1:1080)"]
-        WsPoolEngine["WsPool & SmartFailoverPool<br/>Пул предпрогретых WSS-сессий"]
-        FrontingPool["DomainFrontingPool & IpBenchmarkPool"]
-        CryptoEngine["AES-CTR / AES-NI Cryptography"]
+    subgraph TgWsEngine ["3. Нативное ядро mirrlyengine (Rust)"]
+        TgServer["MTProto & SOCKS5 Listeners"]
+        WsPoolEngine["Warm Pool & Domain Balancer"]
+        FrontingPool["DoH Resolver & DPI Evasion"]
+        CryptoEngine["Auto-Pilot (Full Auto / Rescue)"]
     end
 
     subgraph KernelLayer ["4. Низкоуровневый контур обхода DPI"]
-        WinwsProc["winws.exe (Flowseal Release v1.10.3)"]
+        WinwsProc["winws2.exe (Flowseal v2.0.0 + Lua)"]
         WinDivertDrv["WinDivert.dll / WinDivert64.sys"]
         WindowsBFE["Base Filtering Engine (BFE) & TCP Timestamps"]
     end
@@ -234,16 +231,16 @@ flowchart TD
 
 ---
 
-## 5. Обзор пресетов и стратегий обхода (v1.10.3)
+## 5. Обзор пресетов и стратегий обхода (Flowseal v2.0.0)
 
 | Пресет | Метод десинхронизации | Основное назначение |
 | :--- | :--- | :--- |
-| **`general (ALT13).bat`** | `ip_id=zero` для Google + `fake/hostfakesplit` | **Рекомендуемый.** Новейшая стратегия для стабильного YouTube 4K и голосовых каналов Discord. |
-| **`general (ALT1) ... (ALT12).bat`** | Различные комбинации `fake`, `split2`, `disorder2`, `multisplit` | Альтернативные стратегии под особенности оборудования разных провайдеров (Ростелеком, Дом.ru, МТС, Билайн, Т2). |
-| **`general (EXP).bat`** | Экспериментальный `multisplit` с новыми бинарными фейками | Профиль для провайдеров со сложными комбинированными алгоритмами ТСПУ/DPI. |
-| **`general (FAKE TLS AUTO).bat`** | Автоматическая генерация фейкового TLS ClientHello | Универсальный профиль для магистральных провайдеров. |
-| **`general (SIMPLE FAKE).bat`** | Базовая отправка фейкового пакета без фрагментации | Минимальная нагрузка на процессор для провайдеров с простыми DPI-фильтрами. |
-| **`GameFilter (TCP / UDP)`** | Выборочная фильтрация портов > 1024 | Защита от перехвата пакетов онлайн-игр и голосовых протоколов (Discord WebRTC). |
+| **`general (ALT1)`..`(ALT14).bat`** | Lua `fake`, `multisplit`, `multidisorder`, `hostfakesplit`, `udplen` | Альтернативные профили `zapret2` под разные алгоритмы ТСПУ и провайдеров. |
+| **`general (EXP).bat`** | Экспериментальный Lua `hostfakesplit` + `multisplit` | Профиль для сложных комбинированных фильтров провайдеров. |
+| **`general (FAKE TLS AUTO ALT1)`..`(ALT4).bat`** | Генерация фейкового TLS ClientHello + `quic_upgrade` | Универсальные профили для магистральных провайдеров и Googlevideo. |
+| **`general (SIMPLE FAKE).bat`** | Базовый Lua-фейк с минимальной обработкой | Минимальная нагрузка при простых DPI-фильтрах. |
+| **`YouTube WS`** | Отдельный профиль `wssize` для `googlevideo.com` | Улучшение загрузки видео на YouTube (`disabled`, `ws-fake`, `ws-disorder`, `ws-disorder2`). |
+| **`GameFilter (TCP / UDP)`** | Фильтрация портов и пользовательских диапазонов | Защита голосового трафика Discord и онлайн-игр с настройкой TCP/UDP-диапазонов. |
 
 ---
 
@@ -357,35 +354,36 @@ flowchart LR
 ```text
 ZapretMirrlyGUI/
 ├── .service/                   # Служебные файлы удалённых обновлений (hosts, ipset, version)
-├── Assets/                     # Встроенные ассеты приложения (иконки, логотипы, zapret.zip)
+├── Assets/                     # Встроенные ассеты приложения (иконки, mirrlyengine.dll, zapret.zip)
 ├── docs/                       # Документация и графические материалы
 │   ├── images/                 # Брендовая графика и полноразмерные логотипы
-│   └── screenshots/            # Официальные скриншоты интерфейса
+│   └── screenshots/            # Скриншоты интерфейса
 ├── Pages/                      # Экраны интерфейса WinUI 3 (Fluent Design / XAML)
-│   ├── DashboardPage           # Главный экран: выбор пресета, запуск/остановка winws
-│   ├── TgWsProxyPage           # Управление нативным WebSocket-прокси для Telegram
-│   ├── DiagnosticsPage         # Модуль параллельного тестирования стратегий (curl)
-│   ├── ListsPage               # Редактор списков доменов и баз IPSet
-│   ├── LogsPage                # Консоль событий winws и TgWsProxy в реальном времени
-│   ├── SettingsPage            # Системные настройки, чистка hosts, автообновления
-│   ├── GuidePage               # Справочник и документация по настройке
+│   ├── DashboardPage           # Главный экран: выбор пресета, запуск/остановка winws2
+│   ├── TgWsProxyPage           # Управление нативным прокси mirrlyengine (MTProto/SOCKS5)
+│   ├── DiagnosticsPage         # Тестирование стратегий (curl) и 16 системных проверок
+│   ├── ListsPage               # Редактор списков доменов (system + user) и баз IPSet
+│   ├── SettingsPage            # Системные настройки, YouTube WS, Active Fakes, hosts, служба
 │   └── SupportPage             # Информация о проекте и донаты
-├── scripts/                    # Скрипты автоматизации и утилиты обслуживания
-│   └── build.bat               # Быстрая сборка проекта в один клик
+├── scripts/                    # Скрипты автоматизации и сборки
+│   └── build.bat               # Сборка проекта в Release Single-File
 ├── Services/                   # Сервисный слой и бизнес-логика (MVVM)
-│   ├── TgWsProxy/              # Высокопроизводительный движок проксирования Telegram
-│   ├── AppUpdateService.cs     # Проверка и установка обновлений GUI через GitHub API
-│   ├── AssetsExtractor.cs      # Автораспаковка и валидация встроенного архива zapret
-│   ├── DiagnosticEngine.cs     # Асинхронный движок сетевой диагностики
-│   ├── PresetManager.cs        # Парсер, приоритизация и оптимизация пресетов Flowseal
+│   ├── AppUpdateService.cs     # Проверка обновлений GUI через GitHub API
+│   ├── AssetsExtractor.cs      # Автораспаковка mirrlyengine.dll и архива zapret v2.0.0
+│   ├── DiagnosticEngine.cs     # Движок тестирования стратегий Flowseal v2.0.0
+│   ├── MirrlyEngineNative.cs   # P/Invoke обертка к C-ABI mirrlyengine.dll
+│   ├── PresetManager.cs        # Парсер zapret2 .bat, GameFilter, YouTube WS и фейков
 │   ├── SettingsManager.cs      # Хранилище настроек приложения (settings.json)
+│   ├── SystemDiagnosticsService.cs # 16 системных проверок и очистка кэша Discord
+│   ├── TgWsProxyService.cs     # Оркестратор прокси mirrlyengine (MTProto/SOCKS5/AutoPilot)
 │   ├── Win32ServiceManager.cs  # Управление службами Windows через Win32 API
-│   └── ZapretService.cs        # Жизненный цикл процесса winws.exe и работа с hosts
+│   └── ZapretService.cs        # Жизненный цикл winws2.exe и работа с hosts
 ├── ViewModels/                 # Модели представлений (CommunityToolkit.Mvvm)
-├── zapret/                     # Бандл Flowseal v1.10.3 (bin, lists, utils, 22 .bat пресета)
-│   ├── bin/                    # winws.exe, WinDivert64.sys, бинарные фейки (.bin)
+├── zapret/                     # Бандл Flowseal v2.0.0 (winws2.exe, lua, lists, utils, 24 .bat)
+│   ├── bin/                    # winws2.exe, WinDivert64.sys, бинарные фейки (.bin)
+│   ├── lua/                    # Lua-скрипты десинхронизации zapret2
 │   ├── lists/                  # Списки доменов и IPSet-исключения
-│   └── utils/                  # Утилиты проверки обновлений и цели диагностики
+│   └── utils/                  # test zapret.ps1 и цели диагностики targets.txt
 ├── MainWindow.xaml / .cs       # Главное окно с акриловым размытием и навигацией
 ├── TrayWindow.xaml / .cs       # Всплывающее быстрое меню в системном трее Windows
 ├── OverlayNotificationWindow   # Всплывающие HUD-уведомления поверх всех окон
@@ -467,6 +465,7 @@ dotnet publish ZapretMirrlyGUI.csproj -c Release -r win-x64 --self-contained tru
 | **`v1.1.8`** (Август 2026) | TgWsProxy & Пул | Полная интеграция C# Telegram WebSocket прокси, аппаратное шифрование AES-NI, пулы `WsPool` и карточка Android-клиента. |
 | **`v1.1.9`** (Август 2026) | Flowseal 1.10.2 | Интеграция базы стратегий Flowseal 1.10.2: пресеты `ALT13`, `EXP`, новые бинарные фейки в `bin/` и авто-распаковка. |
 | **`v1.2.0`** (Сентябрь 2026) | Flowseal 1.10.3 | Интеграция базы Flowseal 1.10.3: кастомные порты GameFilter (RTMP exclusion), актуализация `list-google.txt` и CDN Anycast IP для GitHub. |
+| **`v2.0.0`** (Декабрь 2026) | zapret2 & mirrlyengine | Переход на Flowseal `zapret2` v2.0.0 (`winws2.exe`, Lua, `YouTube WS`, `Replace Active Fakes`), полная замена прокси на `mirrlyengine.dll`, 16-шаговая системная диагностика и удаление лишних вкладок. |
 
 ---
 

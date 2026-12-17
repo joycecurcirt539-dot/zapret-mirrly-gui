@@ -4,245 +4,264 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:services="using:ZapretMirrlyGUI.Services"
     mc:Ignorable="d"
     NavigationCacheMode="Required">
 
-    <Grid Padding="{StaticResource PagePadding}">
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="16" ColumnSpacing="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="360" />
         </Grid.ColumnDefinitions>
 
-        <!-- ═══════════════════════════════════════════════════════ -->
-        <!-- LEFT COLUMN: Monitor + Log                             -->
-        <!-- ═══════════════════════════════════════════════════════ -->
-        <Grid Grid.Column="0" Margin="0,0,24,0">
+        <!-- Full-Width Header with Metric Pill Strip -->
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" x:Name="DashboardTopHeaderGrid" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="DPI обход Discord и YouTube" Style="{StaticResource PremiumPageTitleStyle}" />
+                <TextBlock Text="Локальный перехватчик winws2.exe и мониторинг доступности" Style="{StaticResource PremiumSubtitleStyle}" />
+            </StackPanel>
+
+            <Border Grid.Column="1" x:Name="TopMetricsPanel"
+                    Background="{ThemeResource CardBackgroundBrush}"
+                    BorderBrush="{ThemeResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,7"
+                    VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <TextBlock Text="YouTube" Style="{StaticResource MirrlyTextSmallStyle}" />
+                        <TextBlock x:Name="YtPingText" Text="{x:Bind ViewModel.YtPingText, Mode=OneWay}" Foreground="{x:Bind ViewModel.YtPingBrush, Mode=OneWay}" FontFamily="Consolas" FontWeight="SemiBold" FontSize="11.5" />
+                    </StackPanel>
+
+                    <Border Width="1" Height="12" Background="{ThemeResource HairlineBorderBrush}" VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <TextBlock Text="Discord" Style="{StaticResource MirrlyTextSmallStyle}" />
+                        <TextBlock x:Name="DcPingText" Text="{x:Bind ViewModel.DcPingText, Mode=OneWay}" Foreground="{x:Bind ViewModel.DcPingBrush, Mode=OneWay}" FontFamily="Consolas" FontWeight="SemiBold" FontSize="11.5" />
+                    </StackPanel>
+
+                    <Border Width="1" Height="12" Background="{ThemeResource HairlineBorderBrush}" VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <TextBlock Text="Потери" Style="{StaticResource MirrlyTextSmallStyle}" />
+                        <TextBlock x:Name="LossText" Text="{x:Bind ViewModel.LossText, Mode=OneWay}" Foreground="{x:Bind ViewModel.LossBrush, Mode=OneWay}" FontFamily="Consolas" FontWeight="SemiBold" FontSize="11.5" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- LEFT COLUMN: Monitor + Launch Console -->
+        <Grid Grid.Row="1" Grid.Column="0" RowSpacing="14">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Header with Top-Bar Metrics -->
-            <Grid Grid.Row="0" x:Name="DashboardTopHeaderGrid" Margin="0,0,0,24">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Left: Title & Subtitle -->
-                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                    <TextBlock Text="DPI обход discord + youtube" Style="{StaticResource PremiumPageTitleStyle}" FontSize="22" />
-                    <TextBlock Text="Запуск локального обхода DPI и мониторинг состояния соединения" Style="{StaticResource PremiumSubtitleStyle}" FontSize="12" />
-                </StackPanel>
-
-                <!-- Right: Top-Bar Network Latency Metrics -->
-                <StackPanel Grid.Column="1" x:Name="TopMetricsPanel" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="YouTube:" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.65" FontSize="11" />
-                        <TextBlock x:Name="YtPingText" Text="{x:Bind ViewModel.YtPingText, Mode=OneWay}" Foreground="{x:Bind ViewModel.YtPingBrush, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="Bold" FontSize="11" />
-                    </StackPanel>
-
-                    <TextBlock Text="│" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.3" FontSize="11" VerticalAlignment="Center" />
-
-                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="Discord:" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.65" FontSize="11" />
-                        <TextBlock x:Name="DcPingText" Text="{x:Bind ViewModel.DcPingText, Mode=OneWay}" Foreground="{x:Bind ViewModel.DcPingBrush, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="Bold" FontSize="11" />
-                    </StackPanel>
-
-                    <TextBlock Text="│" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.3" FontSize="11" VerticalAlignment="Center" />
-
-                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="Потери:" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.65" FontSize="11" />
-                        <TextBlock x:Name="LossText" Text="{x:Bind ViewModel.LossText, Mode=OneWay}" Foreground="{x:Bind ViewModel.LossBrush, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="Bold" FontSize="11" />
-                    </StackPanel>
-                </StackPanel>
-            </Grid>
-
-            <!-- ─── CONNECTION MONITOR ─── -->
-            <Border Grid.Row="1" x:Name="MonitorCard" Style="{StaticResource GlassCardStyle}" Padding="0" Margin="0,0,0,16" CornerRadius="12">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <!-- Top band: Status -->
-                    <Grid Grid.Row="0" Padding="24,20">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Pulsing status orb -->
-                        <Border Grid.Column="0" x:Name="StatusOrbOuter" Width="52" Height="52" CornerRadius="26" Margin="0,0,20,0" VerticalAlignment="Center" Background="{x:Bind ViewModel.StatusOrbBg, Mode=OneWay}">
-                            <Border x:Name="StatusOrbInner" Width="34" Height="34" CornerRadius="17" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{x:Bind ViewModel.StatusOrbInnerBg, Mode=OneWay}">
-                                <FontIcon x:Name="StatusIndicatorIcon" Glyph="{x:Bind ViewModel.StatusIndicatorIconGlyph, Mode=OneWay}" Foreground="{x:Bind ViewModel.StatusIconFg, Mode=OneWay}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
+            <!-- Connection Monitor Card -->
+            <Border Grid.Row="0" x:Name="MonitorCard" Style="{StaticResource GlassCardStyle}" Padding="18">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                        <Border Grid.Column="0"
+                                x:Name="StatusBadgeBox"
+                                Width="44"
+                                Height="44"
+                                CornerRadius="10"
+                                BorderThickness="1"
+                                Background="{x:Bind ViewModel.StatusBadgeBg, Mode=OneWay}"
+                                BorderBrush="{x:Bind ViewModel.StatusBadgeBorder, Mode=OneWay}"
+                                VerticalAlignment="Center">
+                            <FontIcon x:Name="StatusIndicatorIcon"
+                                      Glyph="{x:Bind ViewModel.StatusIndicatorIconGlyph, Mode=OneWay}"
+                                      Foreground="{x:Bind ViewModel.StatusIconFg, Mode=OneWay}"
+                                      FontSize="17"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
                         </Border>
 
-                        <!-- Status text -->
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="МОНИТОР ПОДКЛЮЧЕНИЯ" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="Bold" Foreground="#A79A83" />
-                                <FontIcon Glyph="&#xE946;" FontSize="12" Foreground="#8A8A8F" ToolTipService.ToolTip="Главный переключатель обхода блокировок DPI. Запущен: Трафик к заблокированным сайтам перехватывается и модифицируется. Остановлен: Программа не влияет на пакеты." VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="МОНИТОР ПЕРЕХВАТА WINWS2" Style="{StaticResource SectionEyebrowStyle}" />
+                                <FontIcon Glyph="&#xE946;" FontSize="11" Foreground="{ThemeResource TextMutedBrush}"
+                                          ToolTipService.ToolTip="Запуск и остановка локального процесса winws2.exe для обхода DPI-блокировок." VerticalAlignment="Center" />
                             </StackPanel>
-
-                            <TextBlock x:Name="StatusText" Text="{x:Bind ViewModel.StatusTitle, Mode=OneWay}" Style="{StaticResource MirrlyTextLargeStyle}" FontSize="17" FontWeight="Bold" />
-                            <TextBlock x:Name="ServiceStatusText" Text="{x:Bind ViewModel.ServiceNote, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.75" />
+                            <TextBlock x:Name="StatusText" Text="{x:Bind ViewModel.StatusTitle, Mode=OneWay}" Style="{StaticResource MirrlyTextLargeStyle}" />
+                            <TextBlock x:Name="ServiceStatusText" Text="{x:Bind ViewModel.ServiceNote, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" />
                         </StackPanel>
+
+                        <Border Grid.Column="2" Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,4" VerticalAlignment="Top">
+                            <TextBlock Text="winws2.exe" FontFamily="Consolas" FontSize="10.5" Foreground="{ThemeResource TextSecondaryBrush}" />
+                        </Border>
                     </Grid>
 
-                    <!-- Bottom band: Launch button -->
-                    <Grid Grid.Row="1" x:Name="MonitorActionBar" Padding="24,0,24,20">
-                        <Button x:Name="ActionBypassButton" Command="{x:Bind ViewModel.ToggleBypassCommand}" IsEnabled="{x:Bind ViewModel.IsActionButtonEnabled, Mode=OneWay}" Style="{StaticResource PremiumAccentButtonStyle}" HorizontalAlignment="Stretch" Height="48">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" HorizontalAlignment="Center" x:Name="ActionBypassText" Text="{x:Bind ViewModel.ActionButtonText, Mode=OneWay}" FontWeight="Bold" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ProgressRing Grid.Column="1" x:Name="ActionBypassProgressRing" IsActive="{x:Bind ViewModel.IsProgressRingActive, Mode=OneWay}" Visibility="{x:Bind ViewModel.ProgressRingVisibility, Mode=OneWay}" Width="20" Height="20" Foreground="White" Margin="10,0,0,0" />
-                            </Grid>
-                        </Button>
-                    </Grid>
-                </Grid>
+                    <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                    <Button x:Name="ActionBypassButton"
+                            Command="{x:Bind ViewModel.ToggleBypassCommand}"
+                            IsEnabled="{x:Bind ViewModel.IsActionButtonEnabled, Mode=OneWay}"
+                            services:MotionBehavior.PressScale="True"
+                            Style="{StaticResource PremiumAccentButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Height="40">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <TextBlock x:Name="ActionBypassText" Text="{x:Bind ViewModel.ActionButtonText, Mode=OneWay}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <ProgressRing x:Name="ActionBypassProgressRing"
+                                          IsActive="{x:Bind ViewModel.IsProgressRingActive, Mode=OneWay}"
+                                          Visibility="{x:Bind ViewModel.ProgressRingVisibility, Mode=OneWay}"
+                                          Width="16" Height="16"
+                                          Foreground="{ThemeResource PrimaryCtaForegroundBrush}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Border>
 
-            <!-- ─── LAUNCH LOG ─── -->
-            <Border Grid.Row="2" x:Name="LaunchLogCard" Style="{StaticResource GlassCardStyle}" Background="{ThemeResource ConsoleBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" Padding="0">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <!-- Log header -->
-                    <Grid Grid.Row="0" Padding="16,12" Background="{ThemeResource WidgetCardBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}">
+            <!-- Launch Log Console -->
+            <Border Grid.Row="1" x:Name="LaunchLogCard" Style="{StaticResource GlassCardStyle}" Background="{ThemeResource ConsoleBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" Padding="0">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid Grid.Row="0" Padding="14,10" Background="{ThemeResource WidgetCardBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" BorderThickness="0,0,0,1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE9F5;" FontSize="12" Foreground="#A79A83" />
-                            <TextBlock Text="ЖУРНАЛ ЗАПУСКА" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="Bold" Foreground="#A79A83" />
-                            <FontIcon Glyph="&#xE946;" FontSize="12" Foreground="#8A8A8F" ToolTipService.ToolTip="Окно вывода логов утилиты winws.exe. Показывает сообщения о старте, загрузке списков сайтов, перехвате пакетов и ошибках." VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE9F5;" FontSize="12" Foreground="{ThemeResource BrandAccentBrush}" />
+                            <TextBlock Text="ЖУРНАЛ ЗАПУСКА" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE946;" FontSize="11" Foreground="{ThemeResource TextMutedBrush}"
+                                      ToolTipService.ToolTip="События запуска winws2.exe, загрузки списков и службы Windows." VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                            <Button x:Name="CopyLogButton" Command="{x:Bind ViewModel.CopyLogCommand}" Padding="0" Height="26" Width="26" ToolTipService.ToolTip="Копировать журнал запуска">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8C8;" FontSize="13" />
+                            <Button x:Name="CopyLogButton" Click="CopyLogButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Копировать журнал">
+                                <FontIcon x:Name="CopyLogIcon" Glyph="&#xE8C8;" FontSize="12.5" />
                             </Button>
-                            <Button x:Name="ClearLogButton" Command="{x:Bind ViewModel.ClearLogCommand}" Padding="0" Height="26" Width="26" ToolTipService.ToolTip="Очистить журнал">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="13" />
+                            <Button x:Name="ClearLogButton" Command="{x:Bind ViewModel.ClearLogCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Очистить журнал">
+                                <FontIcon Glyph="&#xE74D;" FontSize="12.5" />
                             </Button>
                         </StackPanel>
                     </Grid>
 
-                    <!-- Log output -->
                     <ScrollViewer Grid.Row="1" x:Name="LogScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14,10">
-                        <TextBlock x:Name="LaunchLogTextBlock" Text="{x:Bind ViewModel.LaunchLogText, Mode=OneWay}" FontFamily="Consolas" FontSize="11" Foreground="{ThemeResource ConsoleForegroundBrush}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="LaunchLogTextBlock" Text="{x:Bind ViewModel.LaunchLogText, Mode=OneWay}" FontFamily="Consolas" FontSize="11.5" Foreground="{ThemeResource ConsoleForegroundBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </ScrollViewer>
                 </Grid>
             </Border>
         </Grid>
 
-        <!-- ═══════════════════════════════════════════════════════ -->
-        <!-- RIGHT COLUMN: Strategy Config                          -->
-        <!-- ═══════════════════════════════════════════════════════ -->
-        <Grid Grid.Column="1" Margin="0,80,0,0">
+        <!-- RIGHT COLUMN: Strategy Selection & CLI Preview -->
+        <Grid Grid.Row="1" Grid.Column="1" RowSpacing="14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" x:Name="StrategyCard" Style="{StaticResource GlassCardStyle}" Padding="20" Margin="0,0,0,16">
-                <StackPanel Spacing="14">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="КОНФИГУРАЦИЯ СТРАТЕГИИ" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="Bold" Foreground="#A79A83" />
-                        <FontIcon Glyph="&#xE946;" FontSize="12" Foreground="#8A8A8F" ToolTipService.ToolTip="Выбор сценария (.bat файла) для обхода DPI. Различные провайдеры используют разные алгоритмы фильтрации. Выберите тактику обхода. Рекомендуется запустить тест всех пресетов во вкладке 'Тестирование параметров DPI' — программа проверит все пресеты на вашей сети и выявит лучший!" VerticalAlignment="Center" />
-                    </StackPanel>
+            <Border Grid.Row="0" x:Name="StrategyCard" Style="{StaticResource GlassCardStyle}" Padding="16">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="СТРАТЕГИЯ ОБХОДА" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE946;" FontSize="11" Foreground="{ThemeResource TextMutedBrush}"
+                                      ToolTipService.ToolTip="Выбор сценария (.bat) для winws2. Оптимальную стратегию можно определить на вкладке «Диагностика»." VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
 
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Активная стратегия:" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                        <TextBlock Text="Активный пресет" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                         <ComboBox x:Name="PresetComboBox" ItemsSource="{x:Bind ViewModel.Presets, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.SelectedPreset, Mode=TwoWay}" HorizontalAlignment="Stretch" />
                     </StackPanel>
-                </StackPanel>
-            </Border>
 
-            <!-- Arguments display card -->
-            <Border Grid.Row="1" x:Name="ArgumentsCard" Style="{StaticResource GlassCardStyle}" Padding="0" Background="{ThemeResource ConsoleBackgroundBrush}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <!-- Args header -->
-                    <Border Grid.Row="0" Background="{ThemeResource WidgetCardBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" Padding="14,10">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xE756;" FontSize="12" Foreground="#A79A83" />
-                                <TextBlock Text="АРГУМЕНТЫ КОМАНДНОЙ СТРОКИ" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="Bold" Foreground="#A79A83" />
-                                <FontIcon Glyph="&#xE946;" FontSize="12" Foreground="#8A8A8F" ToolTipService.ToolTip="Технические параметры ядра winws.exe. Формируются автоматически на основе выбранного пресета (фильтры портов, списки адресов и методы расщепления пакетов)." VerticalAlignment="Center" />
-                            </StackPanel>
-                            <Button Grid.Column="1" x:Name="CopyArgsButton" Command="{x:Bind ViewModel.CopyArgsCommand}" Padding="0" Height="26" Width="26" ToolTipService.ToolTip="Копировать аргументы командной строки">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8C8;" FontSize="13" />
+                    <!-- Inline Restart Banner when preset changes during active bypass -->
+                    <Border Visibility="{x:Bind ViewModel.PresetRestartBannerVisibility, Mode=OneWay}"
+                            Background="{ThemeResource StatusWarningBgBrush}"
+                            BorderBrush="{ThemeResource StatusWarningBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="10,7">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Grid.Column="0" Text="Пресет изменён" FontSize="11.5" FontWeight="SemiBold" Foreground="{ThemeResource StatusWarningBrush}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Command="{x:Bind ViewModel.ApplyChangedPresetCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="26" MinHeight="26" Padding="10,0">
+                                <TextBlock Text="Применить" FontSize="11" />
                             </Button>
                         </Grid>
                     </Border>
 
-                    <!-- Args content -->
+                    <!-- Compact Flowseal env pill -->
+                    <Border Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,5">
+                        <TextBlock Text="{x:Bind ViewModel.FlowsealEnvSummary, Mode=OneWay}" FontSize="10.5" FontFamily="Consolas" Foreground="{ThemeResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Command-Line Arguments Card -->
+            <Border Grid.Row="1" x:Name="ArgumentsCard" Style="{StaticResource GlassCardStyle}" Padding="0" Background="{ThemeResource ConsoleBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}">
+                <Grid RowDefinitions="Auto,*">
+                    <Border Grid.Row="0" Background="{ThemeResource WidgetCardBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" BorderThickness="0,0,0,1" Padding="14,10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE756;" FontSize="12" Foreground="{ThemeResource BrandAccentBrush}" />
+                                <TextBlock Text="АРГУМЕНТЫ WINWS2" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                                <FontIcon Glyph="&#xE946;" FontSize="11" Foreground="{ThemeResource TextMutedBrush}"
+                                          ToolTipService.ToolTip="Итоговые параметры командной строки, с которыми запускается winws2.exe." VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button Grid.Column="1" x:Name="CopyArgsButton" Click="CopyArgsButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Копировать аргументы">
+                                <FontIcon x:Name="CopyArgsIcon" Glyph="&#xE8C8;" FontSize="12.5" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14,10">
-                        <TextBlock x:Name="PresetArgumentsTextBox" Text="{x:Bind ViewModel.PresetArgumentsText, Mode=OneWay}" FontFamily="Consolas" FontSize="11" Foreground="{ThemeResource ConsoleForegroundBrush}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="PresetArgumentsTextBox" Text="{x:Bind ViewModel.PresetArgumentsText, Mode=OneWay}" FontFamily="Consolas" FontSize="11" Foreground="{ThemeResource ConsoleForegroundBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </ScrollViewer>
                 </Grid>
             </Border>
         </Grid>
 
-        <!-- ═══════════════════════════════════════════════════════ -->
-        <!-- NOTIFICATION OVERLAY: AUTO-APPLIED BEST STRATEGY        -->
-        <!-- ═══════════════════════════════════════════════════════ -->
-        <Grid x:Name="DiagnosticRecommendationOverlay" Visibility="{x:Bind ViewModel.OverlayVisibility, Mode=OneWay}" Canvas.ZIndex="999" Margin="-32">
-            <!-- Light, non-intrusive backdrop -->
-            <Grid Background="#35000000">
-                <!-- Acrylic Glass Card Container -->
-                <Border Width="580" Height="370" CornerRadius="16" Style="{StaticResource GlassCardStyle}" BorderBrush="#3F3F46" BorderThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
-                    <Border.Background>
-                        <AcrylicBrush TintColor="#141416" TintOpacity="0.88" FallbackColor="#141416" />
-                    </Border.Background>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+        <!-- Clean Diagnostic Recommendation Overlay -->
+        <Grid Grid.Row="0" Grid.RowSpan="2" Grid.ColumnSpan="2"
+              x:Name="DiagnosticRecommendationOverlay"
+              Visibility="{x:Bind ViewModel.OverlayVisibility, Mode=OneWay}"
+              Background="{ThemeResource OverlayBackdropBrush}"
+              Canvas.ZIndex="999"
+              Margin="-24,-16,-24,-20">
+            <Border MaxWidth="480"
+                    Background="{ThemeResource CardBackgroundBrush}"
+                    BorderBrush="{ThemeResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource OverlayCornerRadius}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Padding="22">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="РЕЗУЛЬТАТ ДИАГНОСТИКИ" Style="{StaticResource SectionEyebrowStyle}" />
+                        <TextBlock Text="Оптимальная стратегия применена" Style="{StaticResource MirrlyTextLargeStyle}" />
+                        <TextBlock Text="По результатам тестирования система выбрала наиболее успешный пресет для текущей сети." Style="{StaticResource MirrlyTextSmallStyle}" />
+                    </StackPanel>
 
-                        <!-- Header -->
-                        <StackPanel Grid.Row="0" Spacing="4">
-                            <TextBlock Text="АВТОМАТИЧЕСКАЯ НАСТРОЙКА DPI" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="Bold" Foreground="#38BDF8" />
-                            <TextBlock Text="Применена лучшая стратегия" FontSize="18" FontWeight="ExtraBold" Foreground="#FAFAFA" Margin="0,2,0,0" />
-                            <TextBlock Text="По результатам проведенной диагностики система автоматически активировала оптимальный пресет:" FontSize="12" Foreground="#A1A1AA" TextWrapping="Wrap" Margin="0,2,0,0" />
-                        </StackPanel>
+                    <Border Background="{ThemeResource SurfaceElevatedBrush}" BorderBrush="{ThemeResource BrandAlphaBorder}" BorderThickness="1" CornerRadius="8" Padding="14">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <StackPanel Grid.Column="0" Spacing="3">
+                                <TextBlock x:Name="OverlayWinnerPresetName" Text="{x:Bind ViewModel.WinnerPresetName, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="OverlayWinnerStatsText" Text="{x:Bind ViewModel.WinnerStatsText, Mode=OneWay}" FontSize="11.5" Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Background="{ThemeResource StatusSuccessBgBrush}" BorderBrush="{ThemeResource StatusSuccessBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,4" VerticalAlignment="Center">
+                                <TextBlock Text="Рекомендуется" FontSize="10.5" FontWeight="SemiBold" Foreground="{ThemeResource StatusSuccessBrush}" />
+                            </Border>
+                        </Grid>
+                    </Border>
 
-                        <!-- Big Applied Strategy Card -->
-                        <Border Grid.Row="1" Background="#1E1E22" BorderBrush="#38BDF8" BorderThickness="1.5" CornerRadius="12" Padding="20" Margin="0,16,0,16" VerticalAlignment="Center">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Grid.Column="0" Spacing="6">
-                                    <TextBlock Text="Победитель диагностики:" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" />
-                                    <TextBlock x:Name="OverlayWinnerPresetName" Text="{x:Bind ViewModel.WinnerPresetName, Mode=OneWay}" FontSize="20" FontWeight="Black" Foreground="White" TextWrapping="Wrap" />
-                                    <TextBlock x:Name="OverlayWinnerStatsText" Text="{x:Bind ViewModel.WinnerStatsText, Mode=OneWay}" FontSize="12" Foreground="#A1A1AA" TextWrapping="Wrap" />
-                                </StackPanel>
-
-                                <Border Grid.Column="1" Background="#102A1D" BorderBrush="#10B981" BorderThickness="1" Padding="10,6" CornerRadius="8" VerticalAlignment="Center">
-                                    <TextBlock Text="Рекомендуется для провайдера" FontSize="10" FontWeight="Bold" Foreground="#10B981" TextWrapping="Wrap" Width="120" TextAlignment="Center" />
-                                </Border>
-                            </Grid>
-                        </Border>
-
-                        <!-- Action Button -->
-                        <Button Grid.Row="2" x:Name="ApplyWinnerNowButton" Command="{x:Bind ViewModel.ApplyWinnerNowCommand}" Style="{StaticResource PremiumAccentButtonStyle}" Height="42" HorizontalAlignment="Stretch" CornerRadius="8">
-                            <TextBlock x:Name="ApplyWinnerNowButtonText" Text="{x:Bind ViewModel.ApplyWinnerButtonText, Mode=OneWay}" FontWeight="Bold" HorizontalAlignment="Center" FontSize="14" />
-                        </Button>
-                    </Grid>
-                </Border>
-            </Grid>
+                    <Button x:Name="ApplyWinnerNowButton"
+                            Command="{x:Bind ViewModel.ApplyWinnerNowCommand}"
+                            services:MotionBehavior.PressScale="True"
+                            Style="{StaticResource PremiumAccentButtonStyle}"
+                            Height="38"
+                            HorizontalAlignment="Stretch">
+                        <TextBlock x:Name="ApplyWinnerNowButtonText" Text="{x:Bind ViewModel.ApplyWinnerButtonText, Mode=OneWay}" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </Page>

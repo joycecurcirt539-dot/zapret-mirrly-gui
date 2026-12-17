@@ -1,0 +1,173 @@
+name: Build and Release Tagged Version
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+env:
+  TZ: UTC
+  LC_ALL: C.UTF-8
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+
+jobs:
+  build-and-release:
+    runs-on: windows-2025
+    shell: pwsh
+
+    steps:
+      - name: Checkout exact tagged commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify clean tree, tag-version alignment, and lockfiles
+        run: |
+          $status = git status --porcelain
+          if ($status) {
+            Write-Error "Working tree is not clean:`n$status"
+            exit 1
+          }
+
+          $headSha = (git rev-parse HEAD).Trim()
+          if ($headSha -ne "${{ github.sha }}") {
+            Write-Error "HEAD ($headSha) does not match github.sha (${{ github.sha }})"
+            exit 1
+          }
+
+          if (-not (Test-Path 'global.json') -or -not (Test-Path 'packages.lock.json')) {
+            Write-Error "Missing global.json or packages.lock.json required for reproducible builds."
+            exit 1
+          }
+
+          [xml]$proj = Get-Content 'ZapretMirrlyGUI.csproj'
+          $projVer = ($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+          $tagName = "${{ github.ref_name }}"
+          $tagBase = ($tagName -replace '^v', '').Split('-')[0]
+
+          if ($projVer -ne $tagBase) {
+            Write-Error "Version mismatch: ZapretMirrlyGUI.csproj <Version>='$projVer' vs tag '$tagName' (base '$tagBase')"
+            exit 1
+          }
+
+          Write-Output "Verified clean tagged commit $headSha for tag $tagName (Version=$projVer)"
+
+      - name: Setup pinned .NET SDK from global.json
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Run two independent deterministic builds and prove SHA-256 identity
+        run: |
+          $sdkVer = (& dotnet --version).Trim()
+          Write-Output "Active .NET SDK: $sdkVer"
+
+          $srcRoot = $PWD.Path
+          $workBase = Join-Path $env:RUNNER_TEMP 'zapret_repro'
+          $dirA = Join-Path $workBase 'build_a'
+          $dirB = Join-Path $workBase 'build_b'
+
+          foreach ($d in @($dirA, $dirB)) {
+            if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+            New-Item -ItemType Directory -Force -Path $d | Out-Null
+            robocopy "$srcRoot" "$d" /E /XD .git bin obj release zapret /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+            if ($LASTEXITCODE -ge 8) {
+              throw "robocopy failed with exit code $LASTEXITCODE"
+            }
+          }
+
+          function Invoke-DeterministicPublish([string]$BuildDir, [string]$OutSubDir) {
+            Push-Location $BuildDir
+            try {
+              & dotnet publish ZapretMirrlyGUI.csproj `
+                -c Release `
+                -r win-x64 `
+                --self-contained true `
+                -m:1 `
+                -p:PublishSingleFile=true `
+                -p:IncludeNativeLibrariesForSelfExtract=true `
+                -p:SkipZipZapret=true `
+                -p:ContinuousIntegrationBuild=true `
+                -p:Deterministic=true `
+                -p:DeterministicSourcePaths=true `
+                -p:RestoreLockedMode=true `
+                -p:SourceRevisionId=${{ github.sha }} `
+                -p:NuGetAudit=false `
+                -o $OutSubDir
+              if ($LASTEXITCODE -ne 0) {
+                throw "dotnet publish failed in $BuildDir with exit code $LASTEXITCODE"
+              }
+            } finally {
+              Pop-Location
+            }
+          }
+
+          Invoke-DeterministicPublish $dirA 'out'
+          Start-Sleep -Seconds 2
+          Invoke-DeterministicPublish $dirB 'out'
+
+          $exeA = Join-Path $dirA 'out\ZapretMirrlyGUI.exe'
+          $exeB = Join-Path $dirB 'out\ZapretMirrlyGUI.exe'
+          $hashA = (Get-FileHash -Algorithm SHA256 $exeA).Hash.ToLowerInvariant()
+          $hashB = (Get-FileHash -Algorithm SHA256 $exeB).Hash.ToLowerInvariant()
+
+          Write-Output "Build A Length=$((Get-Item $exeA).Length) SHA256=$hashA"
+          Write-Output "Build B Length=$((Get-Item $exeB).Length) SHA256=$hashB"
+
+          if ($hashA -ne $hashB) {
+            Write-Error "Determinism check failed: SHA256_A ($hashA) != SHA256_B ($hashB)"
+            exit 1
+          }
+
+          Write-Output "Verified bit-for-bit reproducible SHA-256 across both clean builds: $hashA"
+          New-Item -ItemType Directory -Force -Path 'release' | Out-Null
+          Copy-Item $exeA 'release\ZapretMirrlyGUI.exe' -Force
+
+      - name: Verify embedded commit SHA, manifest, and generate SHA256SUMS
+        run: |
+          $exe = Join-Path $PWD 'release\ZapretMirrlyGUI.exe'
+          if (-not (Test-Path $exe)) {
+            Write-Error "Release EXE not found: $exe"
+            exit 1
+          }
+
+          $fvi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          Write-Output "Embedded ProductVersion: $($fvi.ProductVersion)"
+          if ($fvi.ProductVersion -notmatch "${{ github.sha }}") {
+            Write-Error "ProductVersion '$($fvi.ProductVersion)' does not embed tagged commit ${{ github.sha }}"
+            exit 1
+          }
+
+          $exeText = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe))
+          if (-not $exeText.Contains('requireAdministrator')) {
+            Write-Error "Release EXE is missing requireAdministrator manifest"
+            exit 1
+          }
+
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          "$hash  ZapretMirrlyGUI.exe" | Set-Content -Path 'release\SHA256SUMS.txt' -Encoding ascii
+          Get-Content 'release\SHA256SUMS.txt'
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/ZapretMirrlyGUI.exe
+
+      - name: Upload release artifacts to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag release/ZapretMirrlyGUI.exe release/SHA256SUMS.txt --clobber
+          } else {
+            gh release create $tag release/ZapretMirrlyGUI.exe release/SHA256SUMS.txt --title "Zapret Mirrly GUI $tag" --generate-notes
+          }

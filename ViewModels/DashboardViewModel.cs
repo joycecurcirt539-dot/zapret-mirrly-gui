@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading.Tasks;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ZapretMirrlyGUI.Services;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
+using ZapretMirrlyGUI.Services;
 
 namespace ZapretMirrlyGUI.ViewModels;
 
@@ -17,84 +17,40 @@ public partial class DashboardViewModel : ObservableObject
     private readonly DispatcherTimer _autoApplyCountdownTimer;
     private int _countdownSeconds = 5;
     private bool _isMeasuring = false;
+    private bool _isLoadingPresets = false;
+    private string _runningPreset = "";
+    private readonly DispatcherQueue? _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
-    [ObservableProperty]
-    private List<string> _presets = new();
+    [ObservableProperty] private List<string> _presets = new();
+    [ObservableProperty] private string _selectedPreset = "";
+    [ObservableProperty] private string _presetArgumentsText = "";
+    [ObservableProperty] private string _launchLogText = "";
+    [ObservableProperty] private bool _isRunning = false;
+    [ObservableProperty] private string _statusTitle = "";
+    [ObservableProperty] private string _serviceNote = "";
+    [ObservableProperty] private string _actionButtonText = "";
+    [ObservableProperty] private bool _isActionButtonEnabled = true;
+    [ObservableProperty] private bool _isProgressRingActive = false;
+    [ObservableProperty] private Visibility _progressRingVisibility = Visibility.Collapsed;
+    [ObservableProperty] private Visibility _presetRestartBannerVisibility = Visibility.Collapsed;
 
-    [ObservableProperty]
-    private string _selectedPreset = "";
+    [ObservableProperty] private Brush _statusBadgeBg = ThemeTokens.GetBrush("StatusNeutralBgBrush");
+    [ObservableProperty] private Brush _statusBadgeBorder = ThemeTokens.GetBrush("StatusNeutralBorderBrush");
+    [ObservableProperty] private Brush _statusIconFg = ThemeTokens.GetBrush("StatusNeutralBrush");
+    [ObservableProperty] private string _statusIndicatorIconGlyph = "\uE71A";
 
-    [ObservableProperty]
-    private string _presetArgumentsText = "";
+    [ObservableProperty] private string _ytPingText = "--";
+    [ObservableProperty] private Brush _ytPingBrush = ThemeTokens.GetBrush("TextSecondaryBrush");
+    [ObservableProperty] private string _dcPingText = "--";
+    [ObservableProperty] private Brush _dcPingBrush = ThemeTokens.GetBrush("TextSecondaryBrush");
+    [ObservableProperty] private string _lossText = "--%";
+    [ObservableProperty] private Brush _lossBrush = ThemeTokens.GetBrush("TextSecondaryBrush");
 
-    [ObservableProperty]
-    private string _launchLogText = "";
-
-    [ObservableProperty]
-    private bool _isRunning = false;
-
-    [ObservableProperty]
-    private string _statusTitle = "Обход не запущен";
-
-    [ObservableProperty]
-    private string _serviceNote = "";
-
-    [ObservableProperty]
-    private string _actionButtonText = "Запустить обход";
-
-    [ObservableProperty]
-    private bool _isActionButtonEnabled = true;
-
-    [ObservableProperty]
-    private bool _isProgressRingActive = false;
-
-    [ObservableProperty]
-    private Visibility _progressRingVisibility = Visibility.Collapsed;
-
-    // Orb status brushes & glyph
-    [ObservableProperty]
-    private SolidColorBrush _statusOrbBg = new(Windows.UI.Color.FromArgb(255, 40, 12, 12));
-
-    [ObservableProperty]
-    private SolidColorBrush _statusOrbInnerBg = new(Windows.UI.Color.FromArgb(255, 90, 22, 22));
-
-    [ObservableProperty]
-    private SolidColorBrush _statusIconFg = new(Windows.UI.Color.FromArgb(255, 240, 80, 80));
-
-    [ObservableProperty]
-    private string _statusIndicatorIconGlyph = "\uE71A";
-
-    // Latency metrics
-    [ObservableProperty]
-    private string _ytPingText = "-- мс";
-
-    [ObservableProperty]
-    private SolidColorBrush _ytPingBrush = new(Windows.UI.Color.FromArgb(255, 161, 161, 170));
-
-    [ObservableProperty]
-    private string _dcPingText = "-- мс";
-
-    [ObservableProperty]
-    private SolidColorBrush _dcPingBrush = new(Windows.UI.Color.FromArgb(255, 161, 161, 170));
-
-    [ObservableProperty]
-    private string _lossText = "--%";
-
-    [ObservableProperty]
-    private SolidColorBrush _lossBrush = new(Windows.UI.Color.FromArgb(255, 161, 161, 170));
-
-    // Diagnostic recommendation overlay
-    [ObservableProperty]
-    private Visibility _overlayVisibility = Visibility.Collapsed;
-
-    [ObservableProperty]
-    private string _winnerPresetName = "";
-
-    [ObservableProperty]
-    private string _winnerStatsText = "";
-
-    [ObservableProperty]
-    private string _applyWinnerButtonText = "Отлично (15 с)";
+    [ObservableProperty] private Visibility _overlayVisibility = Visibility.Collapsed;
+    [ObservableProperty] private string _winnerPresetName = "";
+    [ObservableProperty] private string _winnerStatsText = "";
+    [ObservableProperty] private string _applyWinnerButtonText = "";
+    [ObservableProperty] private string _flowsealEnvSummary = "YouTube WS: ws-disorder  •  GameFilter: disabled  •  IPSet: none";
 
     public DashboardViewModel()
     {
@@ -103,14 +59,23 @@ public partial class DashboardViewModel : ObservableObject
 
         _autoApplyCountdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _autoApplyCountdownTimer.Tick += AutoApplyCountdownTimer_Tick;
+
+        StatusTitle = LocalizationService.T("Обход не запущен", "Bypass stopped");
+        ActionButtonText = LocalizationService.T("Запустить обход", "Start bypass");
+        YtPingText = LocalizationService.T("-- мс", "-- ms");
+        DcPingText = LocalizationService.T("-- мс", "-- ms");
+        ApplyWinnerButtonText = LocalizationService.T("Готово (15 с)", "Done (15 s)");
     }
 
     public void OnLoaded()
     {
         ZapretService.OnStatusChanged += OnZapretStatusChanged;
         ZapretService.OnLogReceived += OnZapretLogReceived;
+        LocalizationService.LanguageChanged -= OnLanguageChanged;
+        LocalizationService.LanguageChanged += OnLanguageChanged;
 
         LoadPresets();
+        RefreshPresetArguments();
         UpdateUIStatus();
         _ = MeasureDashboardMetricsAsync();
         _autoMetricsTimer.Start();
@@ -122,32 +87,66 @@ public partial class DashboardViewModel : ObservableObject
     {
         ZapretService.OnStatusChanged -= OnZapretStatusChanged;
         ZapretService.OnLogReceived -= OnZapretLogReceived;
+        LocalizationService.LanguageChanged -= OnLanguageChanged;
 
         _autoMetricsTimer.Stop();
         _autoApplyCountdownTimer.Stop();
     }
 
-    public void LoadPresets()
+    private void OnLanguageChanged()
     {
-        Presets = ZapretService.GetPresets();
-
-        if (Presets.Count > 0)
+        if (_dispatcherQueue != null && !_dispatcherQueue.HasThreadAccess)
         {
-            var savedPreset = SettingsManager.Instance.LastSelectedPreset;
-            int savedIndex = Presets.FindIndex(p => p.Equals(savedPreset, StringComparison.OrdinalIgnoreCase));
-            if (savedIndex != -1)
-            {
-                SelectedPreset = Presets[savedIndex];
-            }
-            else
-            {
-                int generalIndex = Presets.FindIndex(p => p.Equals("general.bat", StringComparison.OrdinalIgnoreCase));
-                SelectedPreset = generalIndex != -1 ? Presets[generalIndex] : Presets[0];
-            }
+            _dispatcherQueue.TryEnqueue(ApplyLanguageRefresh);
         }
         else
         {
-            PresetArgumentsText = "Предупреждение: пресеты (.bat файлы) не обнаружены в папке zapret.";
+            ApplyLanguageRefresh();
+        }
+    }
+
+    private void ApplyLanguageRefresh()
+    {
+        UpdateUIStatus();
+        RefreshPresetArguments();
+        if (Presets.Count == 0)
+            PresetArgumentsText = LocalizationService.T("Пресеты (.bat файлы) не найдены в каталоге zapret.", "No preset (.bat) files found in zapret directory.");
+        if (_autoApplyCountdownTimer.IsEnabled)
+            ApplyWinnerButtonText = LocalizationService.T($"Готово ({_countdownSeconds} с)", $"Done ({_countdownSeconds} s)");
+        _ = MeasureDashboardMetricsAsync();
+    }
+
+    public void LoadPresets()
+    {
+        _isLoadingPresets = true;
+        try
+        {
+            Presets = ZapretService.GetPresets();
+
+            if (Presets.Count > 0)
+            {
+                var savedPreset = SettingsManager.Instance.LastSelectedPreset;
+                int savedIndex = Presets.FindIndex(p => p.Equals(savedPreset, StringComparison.OrdinalIgnoreCase));
+                if (savedIndex != -1)
+                {
+                    SelectedPreset = Presets[savedIndex];
+                }
+                else
+                {
+                    int generalIndex = Presets.FindIndex(p => p.Equals("general.bat", StringComparison.OrdinalIgnoreCase));
+                    SelectedPreset = generalIndex != -1 ? Presets[generalIndex] : Presets[0];
+                }
+            }
+            else
+            {
+                PresetArgumentsText = LocalizationService.T(
+                    "Пресеты (.bat файлы) не найдены в каталоге zapret.",
+                    "No preset (.bat) files found in zapret directory.");
+            }
+        }
+        finally
+        {
+            _isLoadingPresets = false;
         }
     }
 
@@ -157,9 +156,28 @@ public partial class DashboardViewModel : ObservableObject
 
         SettingsManager.Instance.LastSelectedPreset = value;
         SettingsManager.Save();
+        RefreshPresetArguments();
 
-        var mode = GetActiveGameFilterMode();
-        var rawArgs = ZapretService.ParseArgumentsFromBatch(value, mode);
+        if (!_isLoadingPresets && ZapretService.IsRunning &&
+            !string.Equals(value, _runningPreset, StringComparison.OrdinalIgnoreCase))
+        {
+            PresetRestartBannerVisibility = Visibility.Visible;
+        }
+        else
+        {
+            PresetRestartBannerVisibility = Visibility.Collapsed;
+        }
+    }
+
+    private void RefreshPresetArguments()
+    {
+        var ytWs = PresetManager.GetYoutubeWsMode();
+        var gf = PresetManager.GetGameFilterConfig();
+        var ipset = PresetManager.GetIpsetStatus();
+        FlowsealEnvSummary = $"YT WS: {ytWs} | Game: {gf.Mode} | IPSet: {ipset}";
+
+        if (string.IsNullOrEmpty(SelectedPreset)) return;
+        var rawArgs = ZapretService.ParseArgumentsFromBatch(SelectedPreset, gf.Mode, forService: false);
         PresetArgumentsText = rawArgs.Replace(" --", "\n--").Trim();
     }
 
@@ -173,71 +191,105 @@ public partial class DashboardViewModel : ObservableObject
 
         if (isRunning)
         {
-            StatusOrbBg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 15, 40, 15));
-            StatusOrbInnerBg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 22, 90, 22));
-            StatusIconFg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 144, 238, 144));
+            if (string.IsNullOrEmpty(_runningPreset))
+                _runningPreset = SelectedPreset;
+
+            StatusBadgeBg = ThemeTokens.GetBrush("StatusSuccessBgBrush");
+            StatusBadgeBorder = ThemeTokens.GetBrush("StatusSuccessBorderBrush");
+            StatusIconFg = ThemeTokens.GetBrush("StatusSuccessBrush");
             StatusIndicatorIconGlyph = "\uE73E";
-            StatusTitle = "Обход активен";
-            ServiceNote = "Запущен напрямую через GUI";
-            ActionButtonText = "Остановить обход";
+            StatusTitle = LocalizationService.T("Обход активен", "Bypass active");
+            ServiceNote = LocalizationService.T($"Запущен локально ({SelectedPreset})", $"Running locally ({SelectedPreset})");
+            ActionButtonText = LocalizationService.T("Остановить обход", "Stop bypass");
+
+            PresetRestartBannerVisibility = !string.IsNullOrEmpty(_runningPreset) &&
+                !string.Equals(SelectedPreset, _runningPreset, StringComparison.OrdinalIgnoreCase)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
         else if (serviceStatus == "RUNNING")
         {
-            StatusOrbBg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 15, 40, 15));
-            StatusOrbInnerBg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 22, 90, 22));
-            StatusIconFg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 144, 238, 144));
+            _runningPreset = "";
+            PresetRestartBannerVisibility = Visibility.Collapsed;
+            StatusBadgeBg = ThemeTokens.GetBrush("StatusSuccessBgBrush");
+            StatusBadgeBorder = ThemeTokens.GetBrush("StatusSuccessBorderBrush");
+            StatusIconFg = ThemeTokens.GetBrush("StatusSuccessBrush");
             StatusIndicatorIconGlyph = "\uE73E";
-            StatusTitle = "Обход активен";
-            ServiceNote = "Работает через службу Windows";
-            ActionButtonText = "Запустить обход";
+            StatusTitle = LocalizationService.T("Работает служба Windows", "Windows service running");
+            ServiceNote = LocalizationService.T("Системный сервис zapret активен", "System service zapret is active");
+            ActionButtonText = LocalizationService.T("Перехватить в GUI", "Take over in GUI");
         }
         else if (serviceStatus == "START_PENDING")
         {
-            StatusOrbBg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 40, 30, 0));
-            StatusOrbInnerBg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 90, 65, 0));
-            StatusIconFg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 190, 60));
+            _runningPreset = "";
+            PresetRestartBannerVisibility = Visibility.Collapsed;
+            StatusBadgeBg = ThemeTokens.GetBrush("StatusWarningBgBrush");
+            StatusBadgeBorder = ThemeTokens.GetBrush("StatusWarningBorderBrush");
+            StatusIconFg = ThemeTokens.GetBrush("StatusWarningBrush");
             StatusIndicatorIconGlyph = "\uE72C";
-            StatusTitle = "Запуск службы...";
-            ServiceNote = "Служба Windows инициализируется";
-            ActionButtonText = "Запустить обход";
+            StatusTitle = LocalizationService.T("Запуск службы", "Starting service");
+            ServiceNote = LocalizationService.T("Служба Windows инициализируется", "Windows service is starting");
+            ActionButtonText = LocalizationService.T("Запустить обход", "Start bypass");
         }
         else
         {
-            StatusOrbBg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 40, 12, 12));
-            StatusOrbInnerBg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 90, 22, 22));
-            StatusIconFg = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 240, 80, 80));
+            _runningPreset = "";
+            PresetRestartBannerVisibility = Visibility.Collapsed;
+            StatusBadgeBg = ThemeTokens.GetBrush("StatusNeutralBgBrush");
+            StatusBadgeBorder = ThemeTokens.GetBrush("StatusNeutralBorderBrush");
+            StatusIconFg = ThemeTokens.GetBrush("StatusNeutralBrush");
             StatusIndicatorIconGlyph = "\uE71A";
-            StatusTitle = "Обход не запущен";
-            ServiceNote = $"Автозапуск через службу: {serviceStatus}";
-            ActionButtonText = "Запустить обход";
+            StatusTitle = LocalizationService.T("Обход остановлен", "Bypass stopped");
+            ServiceNote = LocalizationService.T($"Служба Windows: {ZapretService.FormatServiceStatusRu(serviceStatus)}", $"Windows service: {ZapretService.FormatServiceStatusRu(serviceStatus)}");
+            ActionButtonText = LocalizationService.T("Запустить обход", "Start bypass");
         }
 
         IsActionButtonEnabled = !diagRunning;
     }
 
-    private readonly Microsoft.UI.Dispatching.DispatcherQueue? _dispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-
     private void OnZapretStatusChanged(bool running)
     {
         if (_dispatcherQueue != null && !_dispatcherQueue.HasThreadAccess)
-        {
-            _dispatcherQueue.TryEnqueue(() => UpdateUIStatus());
-        }
+            _dispatcherQueue.TryEnqueue(UpdateUIStatus);
         else
-        {
             UpdateUIStatus();
-        }
     }
 
     private void OnZapretLogReceived(string line)
     {
         if (_dispatcherQueue != null && !_dispatcherQueue.HasThreadAccess)
-        {
             _dispatcherQueue.TryEnqueue(() => LaunchLogText += line + "\n");
-        }
         else
-        {
             LaunchLogText += line + "\n";
+    }
+
+    [RelayCommand]
+    private async Task ApplyChangedPresetAsync()
+    {
+        if (ZapretService.IsDiagnosticsRunning || string.IsNullOrEmpty(SelectedPreset)) return;
+
+        IsActionButtonEnabled = false;
+        IsProgressRingActive = true;
+        ProgressRingVisibility = Visibility.Visible;
+        try
+        {
+            string presetToRun = SelectedPreset;
+            await Task.Run(() =>
+            {
+                ZapretService.StopBypass();
+                var mode = PresetManager.GetGameFilterConfig().Mode;
+                ZapretService.StartBypass(presetToRun, mode);
+            });
+            _runningPreset = presetToRun;
+            PresetRestartBannerVisibility = Visibility.Collapsed;
+            UpdateUIStatus();
+            _ = MeasureDashboardMetricsAsync();
+        }
+        finally
+        {
+            IsActionButtonEnabled = true;
+            IsProgressRingActive = false;
+            ProgressRingVisibility = Visibility.Collapsed;
         }
     }
 
@@ -257,6 +309,7 @@ public partial class DashboardViewModel : ObservableObject
                 if (ZapretService.IsRunning)
                 {
                     ZapretService.StopBypass();
+                    _runningPreset = "";
                 }
                 else
                 {
@@ -272,7 +325,8 @@ public partial class DashboardViewModel : ObservableObject
                     if (serviceStatus == "RUNNING")
                         ZapretService.RemoveService();
 
-                    var mode = GetActiveGameFilterMode();
+                    var mode = PresetManager.GetGameFilterConfig().Mode;
+                    _runningPreset = presetToRun;
                     ZapretService.StartBypass(presetToRun, mode);
                 }
             });
@@ -331,30 +385,21 @@ public partial class DashboardViewModel : ObservableObject
     private void ApplyWinnerNow()
     {
         if (DiagnosticResultManager.BestPresets.Count > 0)
-        {
             SelectAndApplyPreset(DiagnosticResultManager.BestPresets[0].PresetName);
-        }
         CloseRecommendationOverlay();
     }
 
     [RelayCommand]
-    private void CloseOverlay()
-    {
-        CloseRecommendationOverlay();
-    }
+    private void CloseOverlay() => CloseRecommendationOverlay();
 
     public void SelectAndApplyPreset(string presetName)
     {
         int idx = Presets.FindIndex(p => p.Equals(presetName, StringComparison.OrdinalIgnoreCase));
         if (idx != -1)
-        {
             SelectedPreset = Presets[idx];
-        }
 
         if (!ZapretService.IsRunning)
-        {
             _ = ToggleBypassAsync();
-        }
     }
 
     private async Task MeasureDashboardMetricsAsync()
@@ -382,8 +427,8 @@ public partial class DashboardViewModel : ObservableObject
 
             LossText = $"{lossVal}%";
             LossBrush = lossVal == 0
-                ? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 185, 129))
-                : new SolidColorBrush(Windows.UI.Color.FromArgb(255, 239, 68, 68));
+                ? ThemeTokens.GetBrush("StatusSuccessBrush")
+                : ThemeTokens.GetBrush("StatusDangerBrush");
         }
         finally
         {
@@ -391,16 +436,15 @@ public partial class DashboardViewModel : ObservableObject
         }
     }
 
-    private static SolidColorBrush GetPingColorBrush(LatencyResult res)
+    private static Brush GetPingColorBrush(LatencyResult res)
     {
-        if (res.IsBlocked || !res.IsSuccess)
-            return new SolidColorBrush(Windows.UI.Color.FromArgb(255, 239, 68, 68));
+        if (res.IsTlsError || res.IsBlocked || !res.IsSuccess)
+            return ThemeTokens.GetBrush("StatusDangerBrush");
         if (res.LatencyMs <= 120)
-            return new SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 185, 129));
+            return ThemeTokens.GetBrush("StatusSuccessBrush");
         if (res.LatencyMs <= 250)
-            return new SolidColorBrush(Windows.UI.Color.FromArgb(255, 245, 158, 11));
-
-        return new SolidColorBrush(Windows.UI.Color.FromArgb(255, 161, 161, 170));
+            return ThemeTokens.GetBrush("StatusWarningBrush");
+        return ThemeTokens.GetBrush("TextSecondaryBrush");
     }
 
     private void AutoApplyCountdownTimer_Tick(object? sender, object e)
@@ -413,7 +457,7 @@ public partial class DashboardViewModel : ObservableObject
         }
         else
         {
-            ApplyWinnerButtonText = $"Отлично ({_countdownSeconds} с)";
+            ApplyWinnerButtonText = LocalizationService.T($"Готово ({_countdownSeconds} с)", $"Done ({_countdownSeconds} s)");
         }
     }
 
@@ -425,8 +469,10 @@ public partial class DashboardViewModel : ObservableObject
         var winner = DiagnosticResultManager.BestPresets[0];
         WinnerPresetName = winner.PresetName;
 
-        string isp = IspService.CachedIspName != "Не определен" ? $" Провайдер: {IspService.CachedIspName}" : "";
-        WinnerStatsText = $"{winner.SuccessText} •{isp}";
+        string isp = !IspService.IsUnknownIsp(IspService.CachedIspName)
+            ? LocalizationService.T($"  •  Провайдер: {IspService.CachedIspName}", $"  •  ISP: {IspService.CachedIspName}")
+            : "";
+        WinnerStatsText = $"{winner.SuccessText}{isp}";
 
         SelectAndApplyPreset(winner.PresetName);
 
@@ -434,7 +480,7 @@ public partial class DashboardViewModel : ObservableObject
         DiagnosticResultManager.MarkAsSeen();
 
         _countdownSeconds = 15;
-        ApplyWinnerButtonText = $"Отлично ({_countdownSeconds} с)";
+        ApplyWinnerButtonText = LocalizationService.T($"Готово ({_countdownSeconds} с)", $"Done ({_countdownSeconds} s)");
         _autoApplyCountdownTimer.Start();
     }
 
@@ -442,20 +488,5 @@ public partial class DashboardViewModel : ObservableObject
     {
         _autoApplyCountdownTimer.Stop();
         OverlayVisibility = Visibility.Collapsed;
-    }
-
-    private static string GetActiveGameFilterMode()
-    {
-        try
-        {
-            var root = ZapretService.FindZapretRoot();
-            var file = Path.Combine(root, "utils", "game_filter.enabled");
-            if (!File.Exists(file)) return "disabled";
-            return File.ReadAllText(file).Trim().ToLower();
-        }
-        catch
-        {
-            return "disabled";
-        }
     }
 }

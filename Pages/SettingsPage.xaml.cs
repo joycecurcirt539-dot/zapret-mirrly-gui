@@ -1,44 +1,32 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using ZapretMirrlyGUI.Services;
 
 namespace ZapretMirrlyGUI.Pages;
 
 public sealed partial class SettingsPage : Page
 {
-    private string _originalPreset = "general.bat";
-    private string _originalGameFilter = "disabled";
-    private string _originalIPSet = "none";
-    private bool _originalAutoUpdate = false;
-    private bool _originalRunAtStartup = false;
-    private bool _originalMinimizeToTrayOnClose = false;
-    private bool _originalMinimizeToTrayOnMinimize = false;
-    private bool _originalAutoCheckGuiUpdates = true;
-    private bool _originalAutoUpdateDatabase = false;
-    private bool _originalTgWsProxyAutoStart = true;
-    private string _originalTgWsProxyHost = "127.0.0.1";
-    private int _originalTgWsProxyPoolSize = 4;
-    private string _originalTgWsProxyWorkerDomains = "";
-    private bool _originalTgWsProxyCfProxy = true;
-    private bool _originalTgWsProxyForceTestDc = false;
-    private string _originalTgWsProxyFakeTlsDomain = "";
-    private string _originalCustomZapretRoot = "";
-    private string _originalCustomListsPath = "";
-    private string _originalCustomBackupPath = "";
-    private bool _originalUseAutoPaths = true;
-    private string _originalAppBackdropType = "Mica";
-    private string _originalTrayBackdropType = "Acrylic";
-    private string _originalAppTheme = "Standard";
+    private string _savedAppBackdropType = "Mica";
+    private string _savedTrayBackdropType = "Acrylic";
+    private string _savedAppTheme = "Dark";
+    private string _savedAppLanguage = "auto";
     private bool _isLoading = false;
+    private bool _isFirstLoad = true;
+    private string? _downloadedHostsContent = null;
 
     public SettingsPage()
     {
         InitializeComponent();
 
-        // Initialize default selected item in settings menu
         foreach (var item in SettingsNav.MenuItems)
         {
             if (item is NavigationViewItem nvi && nvi.Tag as string == "launch")
@@ -49,24 +37,36 @@ public sealed partial class SettingsPage : Page
             }
         }
 
-        // Load settings directly during initialization to prevent layout flickering during render
         LoadAllSettingsFromDisk();
-
+        LocalizationService.ApplyToTree(this);
+        RefreshLocalizedDynamicLabels();
         Loaded += SettingsPage_Loaded;
     }
 
-    private bool _isFirstLoad = true;
-
     private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
     {
+        LocalizationService.ApplyToTree(this);
+        RefreshLocalizedDynamicLabels();
         if (_isFirstLoad)
         {
             _isFirstLoad = false;
-            // Animate left sub-sidebar emerging directly from main sidebar as a kinetic drawer
-            AnimationHelper.AnimateElementEntrance(SettingsNav, -110, 0, 1.0, 270, 0);
-            // Animate right settings cards area with diagonal emergence
-            AnimationHelper.AnimateElementEntrance(SettingsScrollViewer, 50, 20, 0.96, 290, 40);
+            AnimationHelper.AnimateElementEntrance(SettingsNav, -12, 0, 0.99, 200, 0);
+            AnimationHelper.AnimateElementEntrance(SettingsScrollViewer, 12, 0, 0.985, 200, 30);
         }
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+
+        SettingsManager.Load();
+        LoadAllSettingsFromDisk();
+        LocalizationService.ApplyToTree(this);
+        RefreshLocalizedDynamicLabels();
+
+        var selectedItem = SettingsNav.SelectedItem as NavigationViewItem;
+        var tag = selectedItem?.Tag as string ?? "launch";
+        UpdatePanelVisibility(tag, animate: false);
     }
 
     private void LoadAllSettingsFromDisk()
@@ -74,158 +74,62 @@ public sealed partial class SettingsPage : Page
         _isLoading = true;
         try
         {
-            _originalPreset = GetActivePresetFromRegistry();
+            var gf = PresetManager.GetGameFilterConfig();
+            if (gf.Mode == "all") GameAllRadio.IsChecked = true;
+            else if (gf.Mode == "tcp") GameTcpRadio.IsChecked = true;
+            else if (gf.Mode == "udp") GameUdpRadio.IsChecked = true;
+            else GameDisabledRadio.IsChecked = true;
 
-            // 2. Game Filter
-            _originalGameFilter = LoadGameFilterSettings();
-            if (_originalGameFilter == "all")
-                GameAllRadio.IsChecked = true;
-            else if (_originalGameFilter == "tcp")
-                GameTcpRadio.IsChecked = true;
-            else if (_originalGameFilter == "udp")
-                GameUdpRadio.IsChecked = true;
-            else
-                GameDisabledRadio.IsChecked = true;
+            GameCustomTcpPortsBox.Text = gf.TcpRange == "1024-65535" ? SettingsManager.Instance.GameFilterCustomTcpPorts : gf.TcpRange;
+            GameCustomUdpPortsBox.Text = gf.UdpRange == "1024-65535" ? SettingsManager.Instance.GameFilterCustomUdpPorts : gf.UdpRange;
 
-            GameCustomTcpPortsBox.Text = SettingsManager.Instance.GameFilterCustomTcpPorts ?? "";
-            GameCustomUdpPortsBox.Text = SettingsManager.Instance.GameFilterCustomUdpPorts ?? "";
+            var ytWsMode = PresetManager.GetYoutubeWsMode();
+            foreach (ComboBoxItem item in YoutubeWsComboBox.Items)
+            {
+                if (string.Equals(item.Tag as string, ytWsMode, StringComparison.OrdinalIgnoreCase))
+                {
+                    YoutubeWsComboBox.SelectedItem = item;
+                    break;
+                }
+            }
 
-            // 3. IPSet settings
-            _originalIPSet = LoadIPSetSettings();
-            if (_originalIPSet == "loaded")
-                IpsetLoadedRadio.IsChecked = true;
-            else if (_originalIPSet == "any")
-                IpsetAnyRadio.IsChecked = true;
-            else
-                IpsetNoneRadio.IsChecked = true;
+            LoadActiveFakesSelectors();
 
-            // 4. Automation: Updates
-            _originalAutoUpdate = LoadUpdateSettings();
-            AutoUpdateToggle.IsOn = _originalAutoUpdate;
+            string ipset = PresetManager.GetIpsetStatus();
+            if (ipset == "loaded") IpsetLoadedRadio.IsChecked = true;
+            else if (ipset == "any") IpsetAnyRadio.IsChecked = true;
+            else IpsetNoneRadio.IsChecked = true;
 
-            // 5. Automation: Run at startup
-            _originalRunAtStartup = IsRunAtStartupEnabled();
-            RunAtStartupToggle.IsOn = _originalRunAtStartup;
-
-            // 6. Minimize to Tray settings
-            _originalMinimizeToTrayOnClose = SettingsManager.Instance.MinimizeToTrayOnClose;
-            MinimizeToTrayOnCloseToggle.IsOn = _originalMinimizeToTrayOnClose;
-
-            _originalMinimizeToTrayOnMinimize = SettingsManager.Instance.MinimizeToTrayOnMinimize;
-            MinimizeToTrayOnMinimizeToggle.IsOn = _originalMinimizeToTrayOnMinimize;
-
-            // 7. GUI wrapper auto check updates settings
-            _originalAutoCheckGuiUpdates = SettingsManager.Instance.AutoCheckGuiUpdates;
-            AutoCheckGuiUpdatesToggle.IsOn = _originalAutoCheckGuiUpdates;
-
-            // 7.5. Database auto update settings
-            _originalAutoUpdateDatabase = SettingsManager.Instance.AutoUpdateDatabase;
-            AutoUpdateDatabaseToggle.IsOn = _originalAutoUpdateDatabase;
+            AutoUpdateToggle.IsOn = LoadUpdateSettings();
+            RunAtStartupToggle.IsOn = IsRunAtStartupEnabled();
+            MinimizeToTrayOnCloseToggle.IsOn = SettingsManager.Instance.MinimizeToTrayOnClose;
+            MinimizeToTrayOnMinimizeToggle.IsOn = SettingsManager.Instance.MinimizeToTrayOnMinimize;
+            AutoCheckGuiUpdatesToggle.IsOn = SettingsManager.Instance.AutoCheckGuiUpdates;
+            AutoUpdateDatabaseToggle.IsOn = SettingsManager.Instance.AutoUpdateDatabase;
 
             UpdateServiceStatusInSettings();
 
-            // Set current version text labels and initial badge states dynamically based on local check (no stubs!)
-            GuiUpdateStatusText.Text = $"Установленная версия: v{AppUpdateService.CurrentGuiVersion} (проверка не проводилась)";
+            GuiUpdateStatusText.Text = LocalizationService.T(
+                $"Установлена: v{AppUpdateService.CurrentGuiVersion}",
+                $"Installed: v{AppUpdateService.CurrentGuiVersion}");
             SetBadgeNotChecked(GuiVersionBadge, GuiVersionBadgeText);
 
-            AppUpdateStatusText.Text = $"Установленная версия: 1.9.9d (проверка не проводилась)";
+            AppUpdateStatusText.Text = LocalizationService.T(
+                $"Установлена Flowseal: {ZapretService.GetLocalZapretVersion()}",
+                $"Flowseal installed: {ZapretService.GetLocalZapretVersion()}");
             SetBadgeNotChecked(CoreVersionBadge, CoreVersionBadgeText);
 
-            // Check local IPSet file existence and size
-            var ipsetPath = Path.Combine(ZapretService.FindListsDirectory(), "ipset-all.txt");
-            if (File.Exists(ipsetPath))
-            {
-                var fileInfo = new FileInfo(ipsetPath);
-                if (fileInfo.Length > 20)
-                {
-                    IPSetUpdateStatusText.Text = $"Файл ipset-all.txt готов к работе ({fileInfo.Length / 1024} КБ).";
-                    SetBadgeUpToDate(IpsetVersionBadge, IpsetVersionBadgeText);
-                }
-                else
-                {
-                    IPSetUpdateStatusText.Text = "Файл ipset-all.txt пуст или содержит заглушку.";
-                    SetBadgeNotChecked(IpsetVersionBadge, IpsetVersionBadgeText);
-                    IpsetVersionBadgeText.Text = "ПУСТОЙ";
-                }
-            }
-            else
-            {
-                IPSetUpdateStatusText.Text = "Файл ipset-all.txt отсутствует в папке lists.";
-                SetBadgeError(IpsetVersionBadge, IpsetVersionBadgeText);
-                IpsetVersionBadgeText.Text = "ОТСУТСТВУЕТ";
-            }
+            RefreshLocalIpsetAndHostsLabels();
 
-            // Check local hosts file status
-            var hostsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
-            if (File.Exists(hostsFile))
-            {
-                try
-                {
-                    var hostsContent = File.ReadAllText(hostsFile);
-                    if (hostsContent.Contains("# zapret-discord-youtube start", StringComparison.OrdinalIgnoreCase))
-                    {
-                        HostsUpdateStatusText.Text = "Записи обхода DPI присутствуют в hosts.";
-                        SetBadgeUpToDate(HostsVersionBadge, HostsVersionBadgeText);
-                    }
-                    else
-                    {
-                        HostsUpdateStatusText.Text = "Файл hosts не содержит записей обхода.";
-                        SetBadgeNotChecked(HostsVersionBadge, HostsVersionBadgeText);
-                        HostsVersionBadgeText.Text = "ОТСУТСТВУЕТ";
-                    }
-                }
-                catch
-                {
-                    HostsUpdateStatusText.Text = "Файл hosts заблокирован или недоступен для чтения.";
-                    SetBadgeError(HostsVersionBadge, HostsVersionBadgeText);
-                }
-            }
-            else
-            {
-                HostsUpdateStatusText.Text = "Системный файл hosts не найден.";
-                SetBadgeError(HostsVersionBadge, HostsVersionBadgeText);
-                HostsVersionBadgeText.Text = "НЕ НАЙДЕН";
-            }
-
-            // 8. TgWsProxy advanced settings
-            _originalTgWsProxyAutoStart = SettingsManager.Instance.TgWsProxyAutoStart;
-            SettingsProxyAutoStartToggle.IsOn = _originalTgWsProxyAutoStart;
-
-            _originalTgWsProxyHost = SettingsManager.Instance.TgWsProxyHost;
-            SettingsProxyHostTextBox.Text = _originalTgWsProxyHost;
-
-            _originalTgWsProxyFakeTlsDomain = SettingsManager.Instance.TgWsProxyFakeTlsDomain;
-            SettingsProxyFakeTlsDomainTextBox.Text = _originalTgWsProxyFakeTlsDomain;
-
-            _originalTgWsProxyPoolSize = SettingsManager.Instance.TgWsProxyPoolSize;
-            SettingsProxyPoolSizeTextBox.Text = _originalTgWsProxyPoolSize.ToString();
-
-            _originalTgWsProxyWorkerDomains = SettingsManager.Instance.TgWsProxyWorkerDomains;
-            SettingsProxyWorkerDomainsTextBox.Text = _originalTgWsProxyWorkerDomains;
-
-            _originalTgWsProxyCfProxy = SettingsManager.Instance.TgWsProxyCfProxy;
-            SettingsCfProxyToggle.IsOn = _originalTgWsProxyCfProxy;
-
-            _originalTgWsProxyForceTestDc = SettingsManager.Instance.TgWsProxyForceTestDc;
-            SettingsProxyForceTestDcToggle.IsOn = _originalTgWsProxyForceTestDc;
-
-            // Initialize visual routing map
-            UpdateVisualRoutingMap(_originalTgWsProxyCfProxy);
-            if (VisualProxyPortText != null)
-            {
-                VisualProxyPortText.Text = $"Порт: {SettingsManager.Instance.TgWsProxyPort}";
-            }
-
-            // Populate Network Interfaces ComboBox
             var interfaces = new List<string> { "default" };
             try
             {
-                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    if (ni.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up && 
-                        (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ethernet || 
-                         ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 ||
-                         ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Tunnel))
+                    if (ni.OperationalStatus == OperationalStatus.Up &&
+                        (ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet ||
+                         ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ||
+                         ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel))
                     {
                         interfaces.Add(ni.Name);
                     }
@@ -238,184 +142,229 @@ public sealed partial class SettingsPage : Page
             int bindIdx = interfaces.FindIndex(i => i.Equals(bindInterface, StringComparison.OrdinalIgnoreCase));
             BindInterfaceComboBox.SelectedIndex = bindIdx != -1 ? bindIdx : 0;
 
-            // Load AutoHostlist
             AutoHostlistToggle.IsOn = SettingsManager.Instance.AutoHostlist;
 
-            _originalUseAutoPaths = SettingsManager.Instance.UseAutoPaths;
-            AutoPathsToggle.IsOn = _originalUseAutoPaths;
+            bool autoPaths = SettingsManager.Instance.UseAutoPaths;
+            AutoPathsToggle.IsOn = autoPaths;
+            CustomZapretRootTextBox.Text = SettingsManager.Instance.CustomZapretRoot;
+            CustomListsPathTextBox.Text = SettingsManager.Instance.CustomListsPath;
+            CustomBackupPathTextBox.Text = SettingsManager.Instance.CustomBackupPath;
+            BrowseZapretRootBtn.IsEnabled = !autoPaths;
+            BrowseListsPathBtn.IsEnabled = !autoPaths;
 
-            _originalCustomZapretRoot = SettingsManager.Instance.CustomZapretRoot;
-            CustomZapretRootTextBox.Text = _originalCustomZapretRoot;
-
-            _originalCustomListsPath = SettingsManager.Instance.CustomListsPath;
-            CustomListsPathTextBox.Text = _originalCustomListsPath;
-
-            _originalCustomBackupPath = SettingsManager.Instance.CustomBackupPath;
-            CustomBackupPathTextBox.Text = _originalCustomBackupPath;
-
-            // Apply initial buttons IsEnabled states based on UseAutoPaths
-            BrowseZapretRootBtn.IsEnabled = !_originalUseAutoPaths;
-            BrowseListsPathBtn.IsEnabled = !_originalUseAutoPaths;
-
-            // Load visual window backdrops
-            _originalAppBackdropType = SettingsManager.Instance.AppBackdropType;
-            if (AppBackdropComboBox != null)
+            _savedAppBackdropType = SettingsManager.Instance.AppBackdropType;
+            foreach (ComboBoxItem item in AppBackdropComboBox.Items)
             {
-                foreach (ComboBoxItem item in AppBackdropComboBox.Items)
+                if (string.Equals(item.Tag as string, _savedAppBackdropType, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (item.Tag as string == _originalAppBackdropType)
-                    {
-                        AppBackdropComboBox.SelectedItem = item;
-                        break;
-                    }
+                    AppBackdropComboBox.SelectedItem = item;
+                    break;
                 }
             }
 
-            _originalTrayBackdropType = SettingsManager.Instance.TrayBackdropType;
-            if (TrayBackdropToggle != null)
-            {
-                TrayBackdropToggle.IsOn = _originalTrayBackdropType == "Acrylic";
-            }
+            _savedTrayBackdropType = SettingsManager.Instance.TrayBackdropType;
+            TrayBackdropToggle.IsOn = _savedTrayBackdropType == "Acrylic";
 
-            // Load theme setting
-            _originalAppTheme = SettingsManager.Instance.AppTheme;
-            if (_originalAppTheme == "Standard")
+            _savedAppTheme = SettingsManager.Instance.AppTheme;
+            if (string.Equals(_savedAppTheme, "Standard", StringComparison.OrdinalIgnoreCase))
+                _savedAppTheme = "Dark";
+
+            foreach (ComboBoxItem item in AppThemeComboBox.Items)
             {
-                _originalAppTheme = "Dark";
-            }
-            if (AppThemeComboBox != null)
-            {
-                foreach (ComboBoxItem item in AppThemeComboBox.Items)
+                if (string.Equals(item.Tag as string, _savedAppTheme, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (item.Tag as string == _originalAppTheme)
-                    {
-                        AppThemeComboBox.SelectedItem = item;
-                        break;
-                    }
+                    AppThemeComboBox.SelectedItem = item;
+                    break;
                 }
             }
 
-            // Update visual filters map
-            UpdateVisualFilteringMap();
-
-            // Update visual folders map
-            UpdateVisualFoldersMap();
+            _savedAppLanguage = LocalizationService.NormalizeSelection(SettingsManager.Instance.AppLanguage);
+            foreach (ComboBoxItem item in AppLanguageComboBox.Items)
+            {
+                if (string.Equals(item.Tag as string, _savedAppLanguage, StringComparison.OrdinalIgnoreCase))
+                {
+                    AppLanguageComboBox.SelectedItem = item;
+                    break;
+                }
+            }
         }
         finally
         {
             _isLoading = false;
-
-            // Revert backdrop preview back to saved settings if loading/cancelling
-            if (App.Current is App myApp && myApp.MainWindowInstance != null)
-            {
-                myApp.MainWindowInstance.ApplyBackdropSettings();
-            }
         }
     }
 
-    private string GetActivePresetFromRegistry()
+    private void RefreshLocalizedDynamicLabels()
     {
+        bool prevLoading = _isLoading;
+        _isLoading = true;
         try
         {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"System\CurrentControlSet\Services\zapret");
-            if (key != null)
+            RefreshLocalIpsetAndHostsLabels();
+            UpdateServiceStatusInSettings();
+            if (GuiUpdateStatusText != null)
             {
-                var val = key.GetValue("zapret-discord-youtube") as string;
-                if (!string.IsNullOrEmpty(val))
+                GuiUpdateStatusText.Text = LocalizationService.T(
+                    $"Установлена: v{AppUpdateService.CurrentGuiVersion}",
+                    $"Installed: v{AppUpdateService.CurrentGuiVersion}");
+            }
+            if (AppUpdateStatusText != null)
+            {
+                AppUpdateStatusText.Text = LocalizationService.T(
+                    $"Установлена Flowseal: {ZapretService.GetLocalZapretVersion()}",
+                    $"Flowseal installed: {ZapretService.GetLocalZapretVersion()}");
+            }
+            SetBadgeNotChecked(GuiVersionBadge, GuiVersionBadgeText);
+            SetBadgeNotChecked(CoreVersionBadge, CoreVersionBadgeText);
+
+            // Force WinUI 3 ComboBox closed-header display to redraw localized ComboBoxItem strings
+            foreach (var cb in new[] { AppLanguageComboBox, AppThemeComboBox, AppBackdropComboBox, YoutubeWsComboBox })
+            {
+                if (cb != null && cb.SelectedIndex >= 0)
                 {
-                    return val + ".bat";
+                    int idx = cb.SelectedIndex;
+                    cb.SelectedIndex = -1;
+                    cb.SelectedIndex = idx;
                 }
             }
         }
-        catch { }
-        return "general.bat";
+        finally
+        {
+            _isLoading = prevLoading;
+        }
     }
 
-    private string LoadGameFilterSettings()
+    private void RefreshLocalIpsetAndHostsLabels()
+    {
+        var ipsetPath = Path.Combine(ZapretService.FindListsDirectory(), "ipset-all.txt");
+        if (File.Exists(ipsetPath))
+        {
+            var fileInfo = new FileInfo(ipsetPath);
+            if (fileInfo.Length > 20)
+            {
+                IPSetUpdateStatusText.Text = LocalizationService.T(
+                    $"Файл ipset-all.txt готов ({fileInfo.Length / 1024.0:F1} КБ)",
+                    $"ipset-all.txt is ready ({fileInfo.Length / 1024.0:F1} KB)");
+                SetBadgeUpToDate(IpsetVersionBadge, IpsetVersionBadgeText);
+            }
+            else
+            {
+                IPSetUpdateStatusText.Text = LocalizationService.T(
+                    "Файл ipset-all.txt содержит заглушку",
+                    "ipset-all.txt contains a placeholder stub");
+                SetBadgeNotChecked(IpsetVersionBadge, IpsetVersionBadgeText);
+                IpsetVersionBadgeText.Text = LocalizationService.T("ЗАГЛУШКА", "STUB");
+            }
+        }
+        else
+        {
+            IPSetUpdateStatusText.Text = LocalizationService.T(
+                "Файл ipset-all.txt отсутствует",
+                "ipset-all.txt is missing");
+            SetBadgeError(IpsetVersionBadge, IpsetVersionBadgeText);
+            IpsetVersionBadgeText.Text = LocalizationService.T("ОТСУТСТВУЕТ", "MISSING");
+        }
+
+        var hostsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
+        if (File.Exists(hostsFile))
+        {
+            try
+            {
+                var hostsContent = File.ReadAllText(hostsFile);
+                if (hostsContent.Contains("# zapret-discord-youtube start", StringComparison.OrdinalIgnoreCase))
+                {
+                    HostsUpdateStatusText.Text = LocalizationService.T(
+                        "Записи обхода присутствуют в hosts",
+                        "Bypass entries are present in hosts");
+                    SetBadgeUpToDate(HostsVersionBadge, HostsVersionBadgeText);
+                }
+                else
+                {
+                    HostsUpdateStatusText.Text = LocalizationService.T(
+                        "Записи обхода отсутствуют",
+                        "No bypass entries in hosts");
+                    SetBadgeNotChecked(HostsVersionBadge, HostsVersionBadgeText);
+                    HostsVersionBadgeText.Text = LocalizationService.T("НЕТ ЗАПИСЕЙ", "NO ENTRIES");
+                }
+            }
+            catch
+            {
+                HostsUpdateStatusText.Text = LocalizationService.T(
+                    "Файл hosts недоступен для чтения",
+                    "hosts file could not be read");
+                SetBadgeError(HostsVersionBadge, HostsVersionBadgeText);
+            }
+        }
+        else
+        {
+            HostsUpdateStatusText.Text = LocalizationService.T(
+                "Системный файл hosts не найден",
+                "System hosts file not found");
+            SetBadgeError(HostsVersionBadge, HostsVersionBadgeText);
+            HostsVersionBadgeText.Text = LocalizationService.T("НЕ НАЙДЕН", "NOT FOUND");
+        }
+    }
+
+    private void LoadActiveFakesSelectors()
+    {
+        var info = PresetManager.GetActiveFakesInfo();
+        DiscordFakeComboBox.ItemsSource = info.AvailableFakes;
+        GameFakeComboBox.ItemsSource = info.AvailableFakes;
+        DiscordFakeComboBox.SelectedItem = info.AvailableFakes.Contains(info.CurrentDiscordFake) ? info.CurrentDiscordFake : null;
+        GameFakeComboBox.SelectedItem = info.AvailableFakes.Contains(info.CurrentGameFake) ? info.CurrentGameFake : null;
+    }
+
+    private void ApplyFakesBtn_Click(object sender, RoutedEventArgs e)
+    {
+        bool ok1 = true, ok2 = true;
+        if (DiscordFakeComboBox.SelectedItem is string dFake)
+            ok1 = PresetManager.ReplaceActiveFake(isDiscordUdp: true, dFake);
+        if (GameFakeComboBox.SelectedItem is string gFake)
+            ok2 = PresetManager.ReplaceActiveFake(isDiscordUdp: false, gFake);
+
+        AnimationHelper.ShowInlineBannerAsync(
+            SettingsInlineBanner,
+            SettingsInlineLabel,
+            (ok1 && ok2)
+                ? LocalizationService.T("Активные UDP-фейки обновлены", "Active UDP fakes updated")
+                : LocalizationService.T("Ошибка замены UDP-фейков", "Failed to replace UDP fakes"),
+            isError: !(ok1 && ok2));
+    }
+
+    private static bool LoadUpdateSettings()
     {
         var root = ZapretService.FindZapretRoot();
-        var file = Path.Combine(root, "utils", "game_filter.enabled");
-        if (!File.Exists(file)) return "disabled";
-        try
-        {
-            return File.ReadAllText(file).Trim().ToLower();
-        }
-        catch
-        {
-            return "disabled";
-        }
+        return File.Exists(Path.Combine(root, "utils", "check_updates.enabled"));
     }
 
-    private string LoadIPSetSettings()
-    {
-        var file = Path.Combine(ZapretService.FindListsDirectory(), "ipset-all.txt");
-        if (!File.Exists(file)) return "any";
-        try
-        {
-            var lines = File.ReadAllLines(file);
-            if (lines.Length == 0) return "any";
-            var firstLine = lines[0].Trim();
-            return firstLine == "203.0.113.113/32" ? "none" : "loaded";
-        }
-        catch
-        {
-            return "any";
-        }
-    }
-
-    private bool LoadUpdateSettings()
-    {
-        var root = ZapretService.FindZapretRoot();
-        var file = Path.Combine(root, "utils", "check_updates.enabled");
-        return File.Exists(file);
-    }
-
-    private bool IsRunAtStartupEnabled()
+    private static bool IsRunAtStartupEnabled()
     {
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-            if (key != null)
-            {
-                return key.GetValue("ZapretMirrlyGUI") != null;
-            }
+            return key?.GetValue("ZapretMirrlyGUI") != null;
         }
-        catch { }
-        return false;
+        catch { return false; }
     }
 
-    private void SetRunAtStartupInRegistry(bool enable)
+    private static void SetRunAtStartupInRegistry(bool enable)
     {
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
-            if (key != null)
+            if (key == null) return;
+            if (enable)
             {
-                if (enable)
-                {
-                    var path = Environment.ProcessPath;
-                    if (!string.IsNullOrEmpty(path))
-                    {
-                        key.SetValue("ZapretMirrlyGUI", $"\"{path}\"");
-                    }
-                }
-                else
-                {
-                    key.DeleteValue("ZapretMirrlyGUI", false);
-                }
+                var path = Environment.ProcessPath;
+                if (!string.IsNullOrEmpty(path))
+                    key.SetValue("ZapretMirrlyGUI", $"\"{path}\"");
+            }
+            else
+            {
+                key.DeleteValue("ZapretMirrlyGUI", false);
             }
         }
         catch { }
-    }
-
-    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
-    {
-        base.OnNavigatedTo(e);
-
-        // Synchronize active panel visibility immediately on navigation to prevent 1-frame blank flicker
-        var selectedItem = SettingsNav.SelectedItem as NavigationViewItem;
-        var tag = selectedItem?.Tag as string ?? "launch";
-        UpdatePanelVisibility(tag);
     }
 
     private void SettingsNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -425,57 +374,57 @@ public sealed partial class SettingsPage : Page
                ?? (args.SelectedItemContainer?.Tag as string);
 
         if (tag != null)
-        {
-            UpdatePanelVisibility(tag);
-        }
+            UpdatePanelVisibility(tag, animate: !_isLoading);
     }
 
-    private void UpdatePanelVisibility(string tag)
+    private void UpdatePanelVisibility(string tag, bool animate)
     {
         LaunchParamsPanel.Visibility = string.Equals(tag, "launch", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
         FiltersPanel.Visibility = string.Equals(tag, "filters", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
         FilesFoldersPanel.Visibility = string.Equals(tag, "folders", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
         UpdatesPanel.Visibility = string.Equals(tag, "updates", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
-        TgWsProxyPanel.Visibility = string.Equals(tag, "tgwsproxy", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+
+        if (animate)
+        {
+            UIElement active = tag.ToLowerInvariant() switch
+            {
+                "filters" => FiltersPanel,
+                "folders" => FilesFoldersPanel,
+                "updates" => UpdatesPanel,
+                _ => LaunchParamsPanel
+            };
+            AnimationHelper.AnimatePanelSwitch(active);
+        }
     }
 
     private void OpenRootFolderBtn_Click(object sender, RoutedEventArgs e)
     {
         var root = ZapretService.FindZapretRoot();
         if (Directory.Exists(root))
-        {
             Process.Start("explorer.exe", $"\"{root}\"");
-        }
     }
 
     private void OpenListsFolderBtn_Click(object sender, RoutedEventArgs e)
     {
         var listsDir = ZapretService.FindListsDirectory();
         if (Directory.Exists(listsDir))
-        {
             Process.Start("explorer.exe", $"\"{listsDir}\"");
-        }
     }
 
     private void AutoPathsToggle_Toggled(object sender, RoutedEventArgs e)
     {
         if (_isLoading) return;
-        if (AutoPathsToggle == null || BrowseZapretRootBtn == null || BrowseListsPathBtn == null || CustomZapretRootTextBox == null || CustomListsPathTextBox == null) return;
-
         bool auto = AutoPathsToggle.IsOn;
         BrowseZapretRootBtn.IsEnabled = !auto;
         BrowseListsPathBtn.IsEnabled = !auto;
-
         if (auto)
         {
             CustomZapretRootTextBox.Text = "";
             CustomListsPathTextBox.Text = "";
         }
-
-        UpdateVisualFoldersMap();
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [DllImport("user32.dll")]
     private static extern IntPtr GetActiveWindow();
 
     public class Win32Window : System.Windows.Forms.IWin32Window
@@ -485,7 +434,7 @@ public sealed partial class SettingsPage : Page
         public IntPtr Handle => _hwnd;
     }
 
-    private async Task<string?> PickFolderAsync(string title)
+    private static async Task<string?> PickFolderAsync(string title)
     {
         return await Task.Run(() =>
         {
@@ -493,88 +442,53 @@ public sealed partial class SettingsPage : Page
             {
                 var hwnd = GetActiveWindow();
                 string? selectedPath = null;
-
-                var t = new System.Threading.Thread(() =>
+                var t = new Thread(() =>
                 {
-                    using (var dialog = new System.Windows.Forms.FolderBrowserDialog())
+                    using var dialog = new System.Windows.Forms.FolderBrowserDialog
                     {
-                        dialog.Description = title;
-                        dialog.UseDescriptionForTitle = true;
-
-                        var result = dialog.ShowDialog(hwnd != IntPtr.Zero ? new Win32Window(hwnd) : null);
-                        if (result == System.Windows.Forms.DialogResult.OK)
-                        {
-                            selectedPath = dialog.SelectedPath;
-                        }
-                    }
+                        Description = title,
+                        UseDescriptionForTitle = true
+                    };
+                    if (dialog.ShowDialog(hwnd != IntPtr.Zero ? new Win32Window(hwnd) : null) == System.Windows.Forms.DialogResult.OK)
+                        selectedPath = dialog.SelectedPath;
                 });
-                t.SetApartmentState(System.Threading.ApartmentState.STA);
+                t.SetApartmentState(ApartmentState.STA);
                 t.Start();
                 t.Join();
-
                 return selectedPath;
             }
-            catch (Exception ex)
-            {
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    var dialog = new ContentDialog
-                    {
-                        Title = "Ошибка выбора папки",
-                        Content = $"Не удалось запустить выбор папки:\n{ex.Message}",
-                        CloseButtonText = "ОК",
-                        XamlRoot = this.XamlRoot
-                    };
-                    _ = dialog.ShowAsync();
-                });
-                return null;
-            }
+            catch { return null; }
         });
     }
 
     private async void BrowseZapretRootBtn_Click(object sender, RoutedEventArgs e)
     {
-        var folder = await PickFolderAsync("Выберите папку с утилитой zapret");
-        if (folder != null)
-        {
-            CustomZapretRootTextBox.Text = folder;
-            UpdateVisualFoldersMap();
-        }
+        var folder = await PickFolderAsync(LocalizationService.T("Выберите папку с утилитой zapret", "Select zapret root folder"));
+        if (folder != null) CustomZapretRootTextBox.Text = folder;
     }
 
     private async void BrowseListsPathBtn_Click(object sender, RoutedEventArgs e)
     {
-        var folder = await PickFolderAsync("Выберите папку со списками доменов");
-        if (folder != null)
-        {
-            CustomListsPathTextBox.Text = folder;
-            UpdateVisualFoldersMap();
-        }
+        var folder = await PickFolderAsync(LocalizationService.T("Выберите папку со списками доменов", "Select domain lists folder"));
+        if (folder != null) CustomListsPathTextBox.Text = folder;
     }
 
     private async void BrowseBackupPathBtn_Click(object sender, RoutedEventArgs e)
     {
-        var folder = await PickFolderAsync("Выберите папку для сохранения бэкапов");
-        if (folder != null)
-        {
-            CustomBackupPathTextBox.Text = folder;
-            UpdateVisualFoldersMap();
-        }
+        var folder = await PickFolderAsync(LocalizationService.T("Выберите папку для резервных копий", "Select backup folder"));
+        if (folder != null) CustomBackupPathTextBox.Text = folder;
     }
 
-    private async void ExportBackupBtn_Click(object sender, RoutedEventArgs e)
+    private void ExportBackupBtn_Click(object sender, RoutedEventArgs e)
     {
         var backupDir = CustomBackupPathTextBox.Text.Trim();
         if (string.IsNullOrEmpty(backupDir) || !Directory.Exists(backupDir))
         {
-            var warningDialog = new ContentDialog
-            {
-                Title = "Путь не указан",
-                Content = "⚠️ Пожалуйста, сначала укажите корректную папку для сохранения резервных копий в настройках!",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = warningDialog.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T("Сначала укажите папку для бэкапов", "Select a backup folder first"),
+                isError: true);
             return;
         }
 
@@ -586,95 +500,72 @@ public sealed partial class SettingsPage : Page
             var tempDir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
             Directory.CreateDirectory(tempDir);
 
-            // Copy lists
             var listsDir = ZapretService.FindListsDirectory();
             if (Directory.Exists(listsDir))
             {
                 var tempLists = Path.Combine(tempDir, "lists");
                 Directory.CreateDirectory(tempLists);
                 foreach (var f in Directory.GetFiles(listsDir))
-                {
                     File.Copy(f, Path.Combine(tempLists, Path.GetFileName(f)), true);
-                }
             }
 
-            // Copy settings.json if exists
             var localAppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZapretMirrlyGUI");
             var settingsJson = Path.Combine(localAppData, "settings.json");
             if (File.Exists(settingsJson))
-            {
                 File.Copy(settingsJson, Path.Combine(tempDir, "settings.json"), true);
-            }
 
-            // Create ZIP
             var tempZip = Path.GetTempFileName();
             File.Delete(tempZip);
             System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZip);
 
-            // Copy to target destination
             if (File.Exists(targetZipPath)) File.Delete(targetZipPath);
             File.Move(tempZip, targetZipPath);
-
-            // Clean up temp dir
             try { Directory.Delete(tempDir, true); } catch { }
 
-            var dialog = new ContentDialog
-            {
-                Title = "Успех",
-                Content = $"Резервная копия успешно создана и сохранена в:\n{targetZipPath}",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = dialog.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T($"Бэкап создан: {zipFileName}", $"Backup created: {zipFileName}"),
+                isError: false);
         }
         catch (Exception ex)
         {
-            var dialog = new ContentDialog
-            {
-                Title = "Ошибка",
-                Content = $"Не удалось создать резервную копию:\n{ex.Message}",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = dialog.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T($"Ошибка бэкапа: {ex.Message}", $"Backup error: {ex.Message}"),
+                isError: true);
         }
     }
 
-    private async void ImportBackupBtn_Click(object sender, RoutedEventArgs e)
+    private void ImportBackupBtn_Click(object sender, RoutedEventArgs e)
     {
         string? selectedFilePath = null;
         try
         {
             var hwnd = GetActiveWindow();
-            var t = new System.Threading.Thread(() =>
+            var t = new Thread(() =>
             {
-                using (var dialog = new System.Windows.Forms.OpenFileDialog())
+                using var dialog = new System.Windows.Forms.OpenFileDialog
                 {
-                    dialog.Title = "Выберите файл резервной копии";
-                    dialog.Filter = "ZIP-архивы (*.zip)|*.zip|Все файлы (*.*)|*.*";
-                    dialog.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
-                    var result = dialog.ShowDialog(hwnd != IntPtr.Zero ? new Win32Window(hwnd) : null);
-                    if (result == System.Windows.Forms.DialogResult.OK)
-                    {
-                        selectedFilePath = dialog.FileName;
-                    }
-                }
+                    Title = LocalizationService.T("Выберите файл резервной копии", "Select backup file"),
+                    Filter = LocalizationService.T("ZIP-архивы (*.zip)|*.zip|Все файлы (*.*)|*.*", "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*"),
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+                };
+                if (dialog.ShowDialog(hwnd != IntPtr.Zero ? new Win32Window(hwnd) : null) == System.Windows.Forms.DialogResult.OK)
+                    selectedFilePath = dialog.FileName;
             });
-            t.SetApartmentState(System.Threading.ApartmentState.STA);
+            t.SetApartmentState(ApartmentState.STA);
             t.Start();
             t.Join();
         }
         catch (Exception ex)
         {
-            var errDialog = new ContentDialog
-            {
-                Title = "Ошибка",
-                Content = $"Не удалось запустить выбор файлов:\n{ex.Message}",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = errDialog.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T($"Ошибка выбора: {ex.Message}", $"Selection error: {ex.Message}"),
+                isError: true);
             return;
         }
 
@@ -684,60 +575,51 @@ public sealed partial class SettingsPage : Page
         {
             var tempDir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
             Directory.CreateDirectory(tempDir);
-
             System.IO.Compression.ZipFile.ExtractToDirectory(selectedFilePath, tempDir);
 
-            // 1. Restore settings.json
             var backupSettings = Path.Combine(tempDir, "settings.json");
             var localAppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZapretMirrlyGUI");
-            var settingsJson = Path.Combine(localAppData, "settings.json");
-            
             if (File.Exists(backupSettings))
             {
                 Directory.CreateDirectory(localAppData);
-                File.Copy(backupSettings, settingsJson, true);
+                File.Copy(backupSettings, Path.Combine(localAppData, "settings.json"), true);
             }
 
-            // 2. Restore lists
             var backupLists = Path.Combine(tempDir, "lists");
             if (Directory.Exists(backupLists))
             {
-                // Force load settings so we know what lists folder to copy to
                 SettingsManager.Load();
                 var targetLists = ZapretService.FindListsDirectory();
                 Directory.CreateDirectory(targetLists);
                 foreach (var f in Directory.GetFiles(backupLists))
-                {
                     File.Copy(f, Path.Combine(targetLists, Path.GetFileName(f)), true);
-                }
             }
 
-            // Clean up temp dir
             try { Directory.Delete(tempDir, true); } catch { }
 
-            // Reload Settings Page values
             SettingsManager.Load();
+            LocalizationService.SetLanguage(SettingsManager.Instance.AppLanguage, notify: false);
             LoadAllSettingsFromDisk();
-
-            var dialog = new ContentDialog
+            if (App.Current is App myApp && myApp.MainWindowInstance != null)
             {
-                Title = "Успех",
-                Content = "Данные успешно восстановлены из резервной копии. Настройки обновлены.",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = dialog.ShowAsync();
+                myApp.MainWindowInstance.ApplyThemeSettings();
+                myApp.MainWindowInstance.ApplyLanguageSettings();
+            }
+            RefreshLocalizedDynamicLabels();
+
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T("Настройки и списки восстановлены", "Settings and lists restored"),
+                isError: false);
         }
         catch (Exception ex)
         {
-            var dialog = new ContentDialog
-            {
-                Title = "Ошибка",
-                Content = $"Не удалось восстановить данные из резервной копии:\n{ex.Message}",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = dialog.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T($"Ошибка восстановления: {ex.Message}", $"Restore error: {ex.Message}"),
+                isError: true);
         }
     }
 
@@ -745,299 +627,204 @@ public sealed partial class SettingsPage : Page
     {
         var confirmDialog = new ContentDialog
         {
-            Title = "Подтверждение переустановки",
-            Content = "⚠️ Это действие временно отключит обход, завершит все процессы winws.exe, удалит текущие бинарные файлы и драйверы zapret, а затем распакует чистую версию. Ваши списки доменов будут сохранены.\n\nПродолжить?",
-            PrimaryButtonText = "Да",
-            CloseButtonText = "Отмена",
+            Title = LocalizationService.T("Переустановка zapret v2.0.0", "Reinstall zapret v2.0.0"),
+            Content = LocalizationService.T(
+                "Обход будет временно остановлен, бинарники и драйверы WinDivert распакуются заново. Пользовательские списки сохранятся.\n\nПродолжить?",
+                "DPI bypass will be stopped temporarily and binaries/WinDivert drivers will be re-extracted. Custom lists will be preserved.\n\nContinue?"),
+            PrimaryButtonText = LocalizationService.T("Переустановить", "Reinstall"),
+            CloseButtonText = LocalizationService.T("Отмена", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = this.XamlRoot
         };
 
-        var confirmResult = await confirmDialog.ShowAsync();
-        if (confirmResult != ContentDialogResult.Primary) return;
+        if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary) return;
 
-        // Visual feedback / loading state
         ReinstallZapretBtn.IsEnabled = false;
-        if (ReinstallZapretBtn.Content is TextBlock tb)
-        {
-            tb.Text = "Переустановка...";
-        }
+        if (ReinstallZapretBtn.Content is TextBlock tb) tb.Text = LocalizationService.T("Распаковка...", "Extracting...");
 
         try
         {
-            await Task.Run(() =>
-            {
-                AssetsExtractor.CleanAndReinstall();
-            });
-
-            var successDialog = new ContentDialog
-            {
-                Title = "Успех",
-                Content = "Файлы zapret успешно переустановлены. Старые исполняемые файлы и драйверы были удалены, а чистая копия распакована. Ваши списки доменов были бережно восстановлены.",
-                CloseButtonText = "Отлично",
-                XamlRoot = this.XamlRoot
-            };
-            _ = successDialog.ShowAsync();
+            await Task.Run(() => AssetsExtractor.CleanAndReinstall());
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T("Ядро zapret v2.0.0 переустановлено", "zapret v2.0.0 core reinstalled"),
+                isError: false);
         }
         catch (Exception ex)
         {
-            var errDialog = new ContentDialog
-            {
-                Title = "Ошибка переустановки",
-                Content = $"Не удалось переустановить файлы:\n{ex.Message}",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = errDialog.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T($"Ошибка: {ex.Message}", $"Error: {ex.Message}"),
+                isError: true);
         }
         finally
         {
             ReinstallZapretBtn.IsEnabled = true;
-            if (ReinstallZapretBtn.Content is TextBlock tb2)
-            {
-                tb2.Text = "Переустановить файлы";
-            }
+            if (ReinstallZapretBtn.Content is TextBlock tb2) tb2.Text = LocalizationService.T("Переустановить", "Reinstall");
         }
     }
 
-
-
     private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!int.TryParse(SettingsProxyPoolSizeTextBox.Text, out var poolSize) || poolSize < 0 || poolSize > 100)
-        {
-            var dialog = new ContentDialog
-            {
-                Title = "Ошибка",
-                Content = "Пожалуйста, введите корректный размер пула веб-сокетов (0 - 100).",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = dialog.ShowAsync();
-            return;
-        }
-
         var root = ZapretService.FindZapretRoot();
 
         try
         {
-            // 2. Save Game Filter
-            var gameFilterFile = Path.Combine(root, "utils", "game_filter.enabled");
-            if (GameDisabledRadio.IsChecked == true)
+            string gfMode = GameAllRadio.IsChecked == true ? "all"
+                : GameTcpRadio.IsChecked == true ? "tcp"
+                : GameUdpRadio.IsChecked == true ? "udp"
+                : "disabled";
+
+            string rawTcp = GameCustomTcpPortsBox.Text.Trim();
+            string rawUdp = GameCustomUdpPortsBox.Text.Trim();
+
+            if (!string.IsNullOrEmpty(rawTcp) && !PresetManager.TryValidatePortRanges(rawTcp, out _))
             {
-                if (File.Exists(gameFilterFile)) File.Delete(gameFilterFile);
-                _originalGameFilter = "disabled";
+                AnimationHelper.ShowInlineBannerAsync(
+                    SettingsInlineBanner,
+                    SettingsInlineLabel,
+                    LocalizationService.T("Некорректный TCP-диапазон (пример: 1024-1934,1936-65535)", "Invalid TCP range (e.g. 1024-1934,1936-65535)"),
+                    isError: true);
+                return;
             }
-            else
+            if (!string.IsNullOrEmpty(rawUdp) && !PresetManager.TryValidatePortRanges(rawUdp, out _))
             {
-                var val = GameAllRadio.IsChecked == true ? "all" : (GameTcpRadio.IsChecked == true ? "tcp" : "udp");
-                Directory.CreateDirectory(Path.GetDirectoryName(gameFilterFile)!);
-                File.WriteAllText(gameFilterFile, val);
-                _originalGameFilter = val;
+                AnimationHelper.ShowInlineBannerAsync(
+                    SettingsInlineBanner,
+                    SettingsInlineLabel,
+                    LocalizationService.T("Некорректный UDP-диапазон (пример: 1024-65535)", "Invalid UDP range (e.g. 1024-65535)"),
+                    isError: true);
+                return;
             }
 
-            SettingsManager.Instance.GameFilterCustomTcpPorts = GameCustomTcpPortsBox.Text.Trim();
-            SettingsManager.Instance.GameFilterCustomUdpPorts = GameCustomUdpPortsBox.Text.Trim();
+            string effectiveTcp = string.IsNullOrEmpty(rawTcp) ? "1024-65535" : rawTcp;
+            string effectiveUdp = string.IsNullOrEmpty(rawUdp) ? "1024-65535" : rawUdp;
+            PresetManager.SaveGameFilterConfig(new GameFilterConfig(gfMode, effectiveTcp, effectiveUdp));
+            SettingsManager.Instance.GameFilterCustomTcpPorts = rawTcp;
+            SettingsManager.Instance.GameFilterCustomUdpPorts = rawUdp;
 
-            // 3. Save IPSet settings
-            var ipsetFile = Path.Combine(ZapretService.FindListsDirectory(), "ipset-all.txt");
-            var backupFile = ipsetFile + ".backup";
-            Directory.CreateDirectory(Path.GetDirectoryName(ipsetFile)!);
+            if (YoutubeWsComboBox.SelectedItem is ComboBoxItem ytItem && ytItem.Tag is string ytMode)
+                PresetManager.SaveYoutubeWsMode(ytMode);
 
-            void BackupIfNeeded()
-            {
-                if (File.Exists(ipsetFile))
-                {
-                    var lines = File.ReadAllLines(ipsetFile);
-                    if (lines.Length > 0 && lines[0].Trim() != "203.0.113.113/32")
-                    {
-                        if (File.Exists(backupFile)) File.Delete(backupFile);
-                        File.Copy(ipsetFile, backupFile);
-                    }
-                }
-            }
+            string targetIpset = IpsetLoadedRadio.IsChecked == true ? "loaded"
+                : IpsetNoneRadio.IsChecked == true ? "none" : "any";
+            PresetManager.SetIpsetMode(targetIpset);
 
-            if (IpsetLoadedRadio.IsChecked == true)
-            {
-                if (File.Exists(backupFile))
-                {
-                    File.Copy(backupFile, ipsetFile, overwrite: true);
-                }
-                else if (!File.Exists(ipsetFile))
-                {
-                    File.WriteAllText(ipsetFile, "");
-                }
-                _originalIPSet = "loaded";
-            }
-            else if (IpsetNoneRadio.IsChecked == true)
-            {
-                BackupIfNeeded();
-                File.WriteAllText(ipsetFile, "203.0.113.113/32\r\n");
-                _originalIPSet = "none";
-            }
-            else if (IpsetAnyRadio.IsChecked == true)
-            {
-                BackupIfNeeded();
-                File.WriteAllText(ipsetFile, "");
-                _originalIPSet = "any";
-            }
-
-            // 4. Save Updates check settings
             var updateCheckFile = Path.Combine(root, "utils", "check_updates.enabled");
             if (AutoUpdateToggle.IsOn)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(updateCheckFile)!);
                 File.WriteAllText(updateCheckFile, "enabled");
-                _originalAutoUpdate = true;
             }
-            else
+            else if (File.Exists(updateCheckFile))
             {
-                if (File.Exists(updateCheckFile)) File.Delete(updateCheckFile);
-                _originalAutoUpdate = false;
+                File.Delete(updateCheckFile);
             }
 
-            // 5. Save Startup key
             SetRunAtStartupInRegistry(RunAtStartupToggle.IsOn);
-            _originalRunAtStartup = RunAtStartupToggle.IsOn;
 
-            // 6. Save Minimize to Tray settings
             SettingsManager.Instance.MinimizeToTrayOnClose = MinimizeToTrayOnCloseToggle.IsOn;
-            _originalMinimizeToTrayOnClose = MinimizeToTrayOnCloseToggle.IsOn;
-
             SettingsManager.Instance.MinimizeToTrayOnMinimize = MinimizeToTrayOnMinimizeToggle.IsOn;
-            _originalMinimizeToTrayOnMinimize = MinimizeToTrayOnMinimizeToggle.IsOn;
-
-            // 7. Save GUI wrapper auto check updates settings
             SettingsManager.Instance.AutoCheckGuiUpdates = AutoCheckGuiUpdatesToggle.IsOn;
-            _originalAutoCheckGuiUpdates = AutoCheckGuiUpdatesToggle.IsOn;
-
-            // 7.5. Save Database auto update settings
             SettingsManager.Instance.AutoUpdateDatabase = AutoUpdateDatabaseToggle.IsOn;
-            _originalAutoUpdateDatabase = AutoUpdateDatabaseToggle.IsOn;
 
-            // 8. Save TgWsProxy advanced settings
-            SettingsManager.Instance.TgWsProxyAutoStart = SettingsProxyAutoStartToggle.IsOn;
-            _originalTgWsProxyAutoStart = SettingsProxyAutoStartToggle.IsOn;
-
-            var proxyHost = SettingsProxyHostTextBox.Text.Trim();
-            if (string.IsNullOrEmpty(proxyHost)) proxyHost = "127.0.0.1";
-            SettingsManager.Instance.TgWsProxyHost = proxyHost;
-            _originalTgWsProxyHost = proxyHost;
-
-            var fakeTlsDomain = SettingsProxyFakeTlsDomainTextBox.Text.Trim();
-            SettingsManager.Instance.TgWsProxyFakeTlsDomain = fakeTlsDomain;
-            _originalTgWsProxyFakeTlsDomain = fakeTlsDomain;
-
-            SettingsManager.Instance.TgWsProxyPoolSize = poolSize;
-            _originalTgWsProxyPoolSize = poolSize;
-
-            var workers = SettingsProxyWorkerDomainsTextBox.Text.Trim();
-            SettingsManager.Instance.TgWsProxyWorkerDomains = workers;
-            _originalTgWsProxyWorkerDomains = workers;
-
-            SettingsManager.Instance.TgWsProxyCfProxy = SettingsCfProxyToggle.IsOn;
-            _originalTgWsProxyCfProxy = SettingsCfProxyToggle.IsOn;
-
-            SettingsManager.Instance.TgWsProxyForceTestDc = SettingsProxyForceTestDcToggle.IsOn;
-            _originalTgWsProxyForceTestDc = SettingsProxyForceTestDcToggle.IsOn;
-
-            // Restart proxy server dynamically if running to apply changes immediately
-            if (TgWsProxyService.IsRunning)
-            {
-                TgWsProxyService.StartProxy();
-            }
-
-            // Save Traffic Filter settings
             SettingsManager.Instance.AutoHostlist = AutoHostlistToggle.IsOn;
             SettingsManager.Instance.BindInterface = BindInterfaceComboBox.SelectedItem as string ?? "default";
             SettingsManager.Instance.IpProtocolMode = "both";
 
-            // Save custom paths settings
             SettingsManager.Instance.UseAutoPaths = AutoPathsToggle.IsOn;
-            _originalUseAutoPaths = AutoPathsToggle.IsOn;
-
             SettingsManager.Instance.CustomZapretRoot = CustomZapretRootTextBox.Text.Trim();
-            _originalCustomZapretRoot = CustomZapretRootTextBox.Text.Trim();
-
             SettingsManager.Instance.CustomListsPath = CustomListsPathTextBox.Text.Trim();
-            _originalCustomListsPath = CustomListsPathTextBox.Text.Trim();
-
             SettingsManager.Instance.CustomBackupPath = CustomBackupPathTextBox.Text.Trim();
-            _originalCustomBackupPath = CustomBackupPathTextBox.Text.Trim();
 
-            // Save Window Backdrop effects
-            var appBackdropItem = AppBackdropComboBox.SelectedItem as ComboBoxItem;
-            var appBackdrop = appBackdropItem?.Tag as string ?? "Mica";
-            SettingsManager.Instance.AppBackdropType = appBackdrop;
-            _originalAppBackdropType = appBackdrop;
-
+            var appBackdrop = (AppBackdropComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Mica";
             var trayBackdrop = TrayBackdropToggle.IsOn ? "Acrylic" : "None";
+            var appTheme = (AppThemeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Dark";
+            var appLanguage = LocalizationService.NormalizeSelection((AppLanguageComboBox.SelectedItem as ComboBoxItem)?.Tag as string);
+
+            SettingsManager.Instance.AppBackdropType = appBackdrop;
             SettingsManager.Instance.TrayBackdropType = trayBackdrop;
-            _originalTrayBackdropType = trayBackdrop;
-
-            // Save theme
-            var themeItem = AppThemeComboBox.SelectedItem as ComboBoxItem;
-            var appTheme = themeItem?.Tag as string ?? "Standard";
             SettingsManager.Instance.AppTheme = appTheme;
-            _originalAppTheme = appTheme;
+            SettingsManager.Instance.AppLanguage = appLanguage;
 
-            // Apply immediately to MainWindow and Tray
+            _savedAppBackdropType = appBackdrop;
+            _savedTrayBackdropType = trayBackdrop;
+            _savedAppTheme = appTheme;
+            _savedAppLanguage = appLanguage;
+
+            LocalizationService.SetLanguage(appLanguage, notify: false);
             if (App.Current is App myApp && myApp.MainWindowInstance != null)
             {
-                myApp.MainWindowInstance.ApplyBackdropSettings();
                 myApp.MainWindowInstance.ApplyThemeSettings();
+                myApp.MainWindowInstance.ApplyLanguageSettings();
             }
+            RefreshLocalizedDynamicLabels();
 
             SettingsManager.Save();
-
-            // Success Visual Feedback
-            var infoQueue = new ContentDialog
-            {
-                Title = "Успех",
-                Content = "Параметры успешно сохранены.",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = infoQueue.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T("Настройки применены и сохранены", "Settings applied and saved"),
+                isError: false);
         }
         catch (Exception ex)
         {
-            var errorQueue = new ContentDialog
-            {
-                Title = "Ошибка",
-                Content = $"Не удалось сохранить настройки: {ex.Message}",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = errorQueue.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SettingsInlineBanner,
+                SettingsInlineLabel,
+                LocalizationService.T($"Ошибка: {ex.Message}", $"Error: {ex.Message}"),
+                isError: true);
         }
     }
 
     private void CancelSettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        LoadAllSettingsFromDisk();
-    }
+        SettingsManager.Load();
+        SettingsManager.Instance.AppTheme = _savedAppTheme;
+        SettingsManager.Instance.AppBackdropType = _savedAppBackdropType;
+        SettingsManager.Instance.TrayBackdropType = _savedTrayBackdropType;
+        SettingsManager.Instance.AppLanguage = _savedAppLanguage;
 
-    private string? _downloadedHostsContent = null;
+        LocalizationService.SetLanguage(_savedAppLanguage, notify: false);
+        if (App.Current is App myApp && myApp.MainWindowInstance != null)
+        {
+            myApp.MainWindowInstance.ApplyThemeSettings();
+            myApp.MainWindowInstance.ApplyLanguageSettings();
+        }
+
+        LoadAllSettingsFromDisk();
+        LocalizationService.ApplyToTree(this);
+        RefreshLocalizedDynamicLabels();
+        AnimationHelper.ShowInlineBannerAsync(
+            SettingsInlineBanner,
+            SettingsInlineLabel,
+            LocalizationService.T("Изменения отменены", "Changes discarded"),
+            isError: false);
+    }
 
     private async void CheckAppUpdatesBtn_Click(object sender, RoutedEventArgs e)
     {
         CheckAppUpdatesBtn.IsEnabled = false;
-        AppUpdateStatusText.Text = "Проверка обновлений на GitHub...";
+        AppUpdateStatusText.Text = LocalizationService.T("Проверка GitHub...", "Checking GitHub...");
         SetBadgeChecking(CoreVersionBadge, CoreVersionBadgeText);
-        
+
         var result = await ZapretService.CheckForUpdatesAsync();
-        
         if (result.UpdateAvailable)
         {
-            AppUpdateStatusText.Text = $"Установлено: {result.CurrentVersion} | Доступно: {result.LatestVersion} (проверено в {DateTime.Now:HH:mm:ss})";
+            AppUpdateStatusText.Text = LocalizationService.T(
+                $"Текущая: {result.CurrentVersion}  •  Доступна: {result.LatestVersion}",
+                $"Current: {result.CurrentVersion}  •  Available: {result.LatestVersion}");
             DownloadLatestReleaseBtn.NavigateUri = new Uri(result.DownloadUrl);
             DownloadLatestReleaseBtn.Visibility = Visibility.Visible;
             SetBadgeUpdateAvailable(CoreVersionBadge, CoreVersionBadgeText, result.LatestVersion);
         }
         else
         {
-            AppUpdateStatusText.Text = $"Установлено: {result.CurrentVersion} | Актуально (проверено в {DateTime.Now:HH:mm:ss})";
+            AppUpdateStatusText.Text = LocalizationService.T(
+                $"Установлена: {result.CurrentVersion}  •  Актуально",
+                $"Installed: {result.CurrentVersion}  •  Up to date");
             DownloadLatestReleaseBtn.Visibility = Visibility.Collapsed;
             SetBadgeUpToDate(CoreVersionBadge, CoreVersionBadgeText);
         }
@@ -1047,21 +834,24 @@ public sealed partial class SettingsPage : Page
     private async void CheckGuiUpdatesBtn_Click(object sender, RoutedEventArgs e)
     {
         CheckGuiUpdatesBtn.IsEnabled = false;
-        GuiUpdateStatusText.Text = "Проверка обновлений на GitHub...";
+        GuiUpdateStatusText.Text = LocalizationService.T("Проверка GitHub...", "Checking GitHub...");
         SetBadgeChecking(GuiVersionBadge, GuiVersionBadgeText);
 
         var result = await AppUpdateService.CheckForGuiUpdatesAsync();
-
         CheckGuiUpdatesBtn.IsEnabled = true;
 
         if (result.UpdateAvailable)
         {
-            GuiUpdateStatusText.Text = $"Установлено: v{AppUpdateService.CurrentGuiVersion} | Доступно: {result.LatestVersion} (проверено в {DateTime.Now:HH:mm:ss})";
+            GuiUpdateStatusText.Text = LocalizationService.T(
+                $"Текущая: v{AppUpdateService.CurrentGuiVersion}  •  Доступна: {result.LatestVersion}",
+                $"Current: v{AppUpdateService.CurrentGuiVersion}  •  Available: {result.LatestVersion}");
             SetBadgeUpdateAvailable(GuiVersionBadge, GuiVersionBadgeText, result.LatestVersion);
         }
         else
         {
-            GuiUpdateStatusText.Text = $"Установлено: v{AppUpdateService.CurrentGuiVersion} | Актуально (проверено в {DateTime.Now:HH:mm:ss})";
+            GuiUpdateStatusText.Text = LocalizationService.T(
+                $"Установлена: v{AppUpdateService.CurrentGuiVersion}  •  Актуально",
+                $"Installed: v{AppUpdateService.CurrentGuiVersion}  •  Up to date");
             SetBadgeUpToDate(GuiVersionBadge, GuiVersionBadgeText);
         }
 
@@ -1070,34 +860,30 @@ public sealed partial class SettingsPage : Page
         {
             mainWindow.UpdateSidebarStatus(result);
             if (result.UpdateAvailable)
-            {
                 mainWindow.ShowUpdateModal(result);
-            }
         }
     }
 
     private async void UpdateIPSetListBtn_Click(object sender, RoutedEventArgs e)
     {
         UpdateIPSetListBtn.IsEnabled = false;
-        IPSetUpdateStatusText.Text = "Обновление базы IP-адресов...";
+        IPSetUpdateStatusText.Text = LocalizationService.T("Загрузка ipset-all.txt...", "Downloading ipset-all.txt...");
         SetBadgeChecking(IpsetVersionBadge, IpsetVersionBadgeText);
-        
+
         bool success = await ZapretService.UpdateIpsetListAsync();
-        
         if (success)
         {
             var ipsetPath = Path.Combine(ZapretService.FindListsDirectory(), "ipset-all.txt");
-            var sizeText = "";
-            if (File.Exists(ipsetPath))
-            {
-                sizeText = $" ({new FileInfo(ipsetPath).Length / 1024} КБ)";
-            }
-            IPSetUpdateStatusText.Text = $"База успешно обновлена в {DateTime.Now:HH:mm:ss}{sizeText}.";
+            var sizeUnit = LocalizationService.T("КБ", "KB");
+            var sizeText = File.Exists(ipsetPath) ? $" ({new FileInfo(ipsetPath).Length / 1024.0:F1} {sizeUnit})" : "";
+            IPSetUpdateStatusText.Text = LocalizationService.T(
+                $"Обновлено в {DateTime.Now:HH:mm:ss}{sizeText}",
+                $"Updated at {DateTime.Now:HH:mm:ss}{sizeText}");
             SetBadgeUpToDate(IpsetVersionBadge, IpsetVersionBadgeText);
         }
         else
         {
-            IPSetUpdateStatusText.Text = "Не удалось обновить базу IP-адресов.";
+            IPSetUpdateStatusText.Text = LocalizationService.T("Не удалось обновить ipset-all.txt", "Failed to update ipset-all.txt");
             SetBadgeError(IpsetVersionBadge, IpsetVersionBadgeText);
         }
         UpdateIPSetListBtn.IsEnabled = true;
@@ -1106,18 +892,22 @@ public sealed partial class SettingsPage : Page
     private async void CheckHostsBtn_Click(object sender, RoutedEventArgs e)
     {
         CheckHostsBtn.IsEnabled = false;
-        HostsUpdateStatusText.Text = "Проверка файла hosts...";
+        HostsUpdateStatusText.Text = LocalizationService.T("Проверка hosts...", "Checking hosts...");
         SetBadgeChecking(HostsVersionBadge, HostsVersionBadgeText);
-        
+
         var result = await ZapretService.CheckHostsStatusAsync();
-        
-        HostsUpdateStatusText.Text = $"{result.CurrentStatus} (проверено в {DateTime.Now:HH:mm:ss})";
+        HostsUpdateStatusText.Text = result.CurrentStatus;
         _downloadedHostsContent = result.DownloadedContent;
 
-        if (result.NeedsUpdate)
+        if (result.NeedsUpdate && !string.IsNullOrEmpty(result.DownloadedContent))
         {
             ApplyHostsUpdateBtn.Visibility = Visibility.Visible;
             SetBadgeUpdateAvailable(HostsVersionBadge, HostsVersionBadgeText, "ОБНОВИТЬ");
+        }
+        else if (result.NeedsUpdate)
+        {
+            ApplyHostsUpdateBtn.Visibility = Visibility.Collapsed;
+            SetBadgeError(HostsVersionBadge, HostsVersionBadgeText);
         }
         else
         {
@@ -1130,20 +920,23 @@ public sealed partial class SettingsPage : Page
     private async void ApplyHostsUpdateBtn_Click(object sender, RoutedEventArgs e)
     {
         ApplyHostsUpdateBtn.IsEnabled = false;
-        HostsUpdateStatusText.Text = "Применение изменений к файлу hosts...";
+        HostsUpdateStatusText.Text = LocalizationService.T("Обновление файла hosts...", "Updating hosts file...");
         SetBadgeChecking(HostsVersionBadge, HostsVersionBadgeText);
-        
+
         bool success = await ZapretService.ApplyHostsUpdateAsync(_downloadedHostsContent);
-        
         if (success)
         {
-            HostsUpdateStatusText.Text = $"Файл hosts успешно обновлен в {DateTime.Now:HH:mm:ss}!";
+            HostsUpdateStatusText.Text = LocalizationService.T(
+                $"Файл hosts обновлён ({DateTime.Now:HH:mm:ss})",
+                $"hosts file updated ({DateTime.Now:HH:mm:ss})");
             ApplyHostsUpdateBtn.Visibility = Visibility.Collapsed;
             SetBadgeUpToDate(HostsVersionBadge, HostsVersionBadgeText);
         }
         else
         {
-            HostsUpdateStatusText.Text = "Ошибка записи (требуется Администратор).";
+            HostsUpdateStatusText.Text = LocalizationService.T(
+                "Ошибка проверки SHA-256 или записи hosts",
+                "SHA-256 check or hosts write failed");
             ApplyHostsUpdateBtn.IsEnabled = true;
             SetBadgeError(HostsVersionBadge, HostsVersionBadgeText);
         }
@@ -1152,235 +945,119 @@ public sealed partial class SettingsPage : Page
     private async void CleanHostsDiscordBtn_Click(object sender, RoutedEventArgs e)
     {
         CleanHostsDiscordBtn.IsEnabled = false;
-        HostsUpdateStatusText.Text = "Очистка записей Discord из hosts...";
+        HostsUpdateStatusText.Text = LocalizationService.T("Очистка записей Discord/YouTube...", "Clearing Discord/YouTube entries...");
         SetBadgeChecking(HostsVersionBadge, HostsVersionBadgeText);
 
         var (success, removed) = await ZapretService.CleanHostsDiscordEntriesAsync();
         if (success)
         {
             HostsUpdateStatusText.Text = removed > 0
-                ? $"Удалено {removed} записей Discord из hosts в {DateTime.Now:HH:mm:ss}, DNS сброшен!"
-                : $"Записей Discord в hosts не найдено (проверено в {DateTime.Now:HH:mm:ss})";
+                ? LocalizationService.T($"Удалено записей: {removed}, кэш DNS сброшен", $"Entries removed: {removed}, DNS cache flushed")
+                : LocalizationService.T("Конфликтующих записей не найдено", "No conflicting entries found");
             SetBadgeUpToDate(HostsVersionBadge, HostsVersionBadgeText);
         }
         else
         {
-            HostsUpdateStatusText.Text = "Ошибка очистки hosts (требуются права Администратора).";
+            HostsUpdateStatusText.Text = LocalizationService.T(
+                "Ошибка очистки hosts (нужны права Администратора)",
+                "Failed to clear hosts (Administrator rights required)");
             SetBadgeError(HostsVersionBadge, HostsVersionBadgeText);
         }
         CleanHostsDiscordBtn.IsEnabled = true;
     }
 
-    private void SetBadgeChecking(Border badge, TextBlock badgeText)
+    private static void SetBadgeChecking(Border badge, TextBlock badgeText)
     {
-        badge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(40, 255, 255, 255));
-        badge.BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(100, 255, 255, 255));
+        badge.Background = ThemeTokens.GetBrush("StatusInfoBgBrush");
+        badge.BorderBrush = ThemeTokens.GetBrush("StatusInfoBorderBrush");
         badge.BorderThickness = new Thickness(1);
-        badgeText.Text = "ПРОВЕРКА...";
-        badgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 200, 200, 200));
+        badgeText.Text = LocalizationService.T("ПРОВЕРКА", "CHECKING");
+        badgeText.Foreground = ThemeTokens.GetBrush("StatusInfoBrush");
     }
 
-    private void SetBadgeUpToDate(Border badge, TextBlock badgeText)
+    private static void SetBadgeUpToDate(Border badge, TextBlock badgeText)
     {
-        badge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(50, 16, 185, 129)); // Green
-        badge.BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 185, 129));
+        badge.Background = ThemeTokens.GetBrush("StatusSuccessBgBrush");
+        badge.BorderBrush = ThemeTokens.GetBrush("StatusSuccessBorderBrush");
         badge.BorderThickness = new Thickness(1);
-        badgeText.Text = "АКТУАЛЬНО";
-        badgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 185, 129));
+        badgeText.Text = LocalizationService.T("АКТУАЛЬНО", "UP TO DATE");
+        badgeText.Foreground = ThemeTokens.GetBrush("StatusSuccessBrush");
     }
 
-    private void SetBadgeUpdateAvailable(Border badge, TextBlock badgeText, string latestVer)
+    private static void SetBadgeUpdateAvailable(Border badge, TextBlock badgeText, string latestVer)
     {
-        badge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(50, 255, 159, 28)); // Amber
-        badge.BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 159, 28));
+        badge.Background = ThemeTokens.GetBrush("StatusWarningBgBrush");
+        badge.BorderBrush = ThemeTokens.GetBrush("StatusWarningBorderBrush");
         badge.BorderThickness = new Thickness(1);
-        badgeText.Text = latestVer == "ОБНОВИТЬ" ? "ОБНОВИТЬ" : $"ДОСТУПНО: {latestVer}";
-        badgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 159, 28));
+        badgeText.Text = latestVer == "ОБНОВИТЬ"
+            ? LocalizationService.T("ОБНОВИТЬ", "UPDATE")
+            : LocalizationService.T($"ДОСТУПНО {latestVer}", $"NEW {latestVer}");
+        badgeText.Foreground = ThemeTokens.GetBrush("StatusWarningBrush");
     }
 
-    private void SetBadgeError(Border badge, TextBlock badgeText)
+    private static void SetBadgeError(Border badge, TextBlock badgeText)
     {
-        badge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(50, 239, 68, 68)); // Red
-        badge.BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 239, 68, 68));
+        badge.Background = ThemeTokens.GetBrush("StatusDangerBgBrush");
+        badge.BorderBrush = ThemeTokens.GetBrush("StatusDangerBorderBrush");
         badge.BorderThickness = new Thickness(1);
-        badgeText.Text = "ОШИБКА";
-        badgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 239, 68, 68));
+        badgeText.Text = LocalizationService.T("ОШИБКА", "ERROR");
+        badgeText.Foreground = ThemeTokens.GetBrush("StatusDangerBrush");
     }
 
-    private void SetBadgeNotChecked(Border badge, TextBlock badgeText)
+    private static void SetBadgeNotChecked(Border badge, TextBlock badgeText)
     {
-        badge.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(20, 255, 255, 255));
-        badge.BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(60, 255, 255, 255));
+        badge.Background = ThemeTokens.GetBrush("StatusNeutralBgBrush");
+        badge.BorderBrush = ThemeTokens.GetBrush("StatusNeutralBorderBrush");
         badge.BorderThickness = new Thickness(1);
-        badgeText.Text = "НЕ ПРОВЕРЕНО";
-        badgeText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 138, 138, 143));
+        badgeText.Text = LocalizationService.T("ЛОКАЛЬНО", "LOCAL");
+        badgeText.Foreground = ThemeTokens.GetBrush("StatusNeutralBrush");
     }
 
+    private void GameRadio_Checked(object sender, RoutedEventArgs e) { }
+    private void IpsetRadio_Checked(object sender, RoutedEventArgs e) { }
 
-
-    private void UpdateVisualRoutingMap(bool cfEnabled)
-    {
-        if (VisualExitNodeIcon == null || VisualExitNodeTitle == null || VisualExitNodeDesc == null) return;
-        if (cfEnabled)
-        {
-            VisualExitNodeIcon.Glyph = "\uE909"; // Cloud
-            VisualExitNodeTitle.Text = "Cloudflare Workers";
-            VisualExitNodeDesc.Text = "Туннель WebSocket";
-        }
-        else
-        {
-            VisualExitNodeIcon.Glyph = "\uE73E"; // Globe/Connected
-            VisualExitNodeTitle.Text = "Прямое подключение";
-            VisualExitNodeDesc.Text = "Маскировка Fake TLS";
-        }
-    }
-
-    private void SettingsCfProxyToggle_Toggled(object sender, RoutedEventArgs e)
+    private void AppLanguageComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isLoading) return;
-        UpdateVisualRoutingMap(SettingsCfProxyToggle.IsOn);
-    }
+        if (App.Current is not App myApp || myApp.MainWindowInstance == null) return;
 
-    private void UpdateVisualFilteringMap()
-    {
-        if (VisualFilterInterfaceText == null || VisualFilterPortsText == null || 
-            VisualFilterListText == null || VisualFilterLearnText == null ||
-            VisualFilterPortsIcon == null || VisualFilterListIcon == null || VisualFilterLearnIcon == null) return;
-
-        // 1. Adapter & IP
-        var bind = BindInterfaceComboBox.SelectedItem as string ?? "default";
-        VisualFilterInterfaceText.Text = bind;
-
-        // 2. Ports
-        if (GameDisabledRadio.IsChecked == true)
-        {
-            VisualFilterPortsIcon.Glyph = "\uE9A1"; // Ethernet
-            VisualFilterPortsText.Text = "Все порты";
-        }
-        else if (GameAllRadio.IsChecked == true)
-        {
-            VisualFilterPortsIcon.Glyph = "\uE7FC"; // Game controller
-            VisualFilterPortsText.Text = "TCP/UDP (1024+)";
-        }
-        else if (GameTcpRadio.IsChecked == true)
-        {
-            VisualFilterPortsIcon.Glyph = "\uF13C"; // Plug
-            VisualFilterPortsText.Text = "TCP (1024+)";
-        }
-        else
-        {
-            VisualFilterPortsIcon.Glyph = "\uF13D"; // Audio/Speaker (WebRTC UDP)
-            VisualFilterPortsText.Text = "UDP (1024+)";
-        }
-
-        // 3. Lists matching
-        if (IpsetLoadedRadio.IsChecked == true)
-        {
-            VisualFilterListIcon.Glyph = "\uE8F1"; // Database
-            VisualFilterListText.Text = "ipset-all.txt";
-        }
-        else if (IpsetNoneRadio.IsChecked == true)
-        {
-            VisualFilterListIcon.Glyph = "\uE909"; // Globe/Cloud
-            VisualFilterListText.Text = "Весь интернет";
-        }
-        else
-        {
-            VisualFilterListIcon.Glyph = "\uEF58"; // Filter list
-            VisualFilterListText.Text = "Режим 'Any'";
-        }
-
-        // 4. Auto learning
-        if (AutoHostlistToggle.IsOn)
-        {
-            VisualFilterLearnIcon.Glyph = "\uEA80"; // Brain/Sparkle
-            VisualFilterLearnIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 185, 129)); // Green
-            VisualFilterLearnText.Text = "Обучение ВКЛ";
-        }
-        else
-        {
-            VisualFilterLearnIcon.Glyph = "\uE730"; // Blocked/Muted
-            VisualFilterLearnIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 138, 138, 143)); // Grey
-            VisualFilterLearnText.Text = "Отключено";
-        }
-    }
-
-    private void GameRadio_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_isLoading) return;
-        UpdateVisualFilteringMap();
-    }
-
-    private void IpsetRadio_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_isLoading) return;
-        UpdateVisualFilteringMap();
-    }
-
-    private void AutoHostlistToggle_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_isLoading) return;
-        UpdateVisualFilteringMap();
-    }
-
-    private void BindInterfaceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isLoading) return;
-        UpdateVisualFilteringMap();
-    }
-
-    private void UpdateVisualFoldersMap()
-    {
-        if (VisualZapretRootText == null || VisualListsPathText == null || VisualBackupPathText == null) return;
-
-        if (AutoPathsToggle.IsOn)
-        {
-            VisualZapretRootText.Text = "Автоопределение";
-            VisualListsPathText.Text = "zapret\\lists (По умолчанию)";
-        }
-        else
-        {
-            var root = CustomZapretRootTextBox.Text;
-            VisualZapretRootText.Text = string.IsNullOrWhiteSpace(root) ? "Автоопределение" : root;
-
-            var lists = CustomListsPathTextBox.Text;
-            VisualListsPathText.Text = string.IsNullOrWhiteSpace(lists) ? "zapret\\lists (По умолчанию)" : lists;
-        }
-
-        var backup = CustomBackupPathTextBox.Text;
-        VisualBackupPathText.Text = string.IsNullOrWhiteSpace(backup) ? "Папка не выбрана" : backup;
+        var tag = LocalizationService.NormalizeSelection((AppLanguageComboBox.SelectedItem as ComboBoxItem)?.Tag as string);
+        SettingsManager.Instance.AppLanguage = tag;
+        LocalizationService.SetLanguage(tag, notify: false);
+        myApp.MainWindowInstance.ApplyLanguageSettings();
+        RefreshLocalizedDynamicLabels();
     }
 
     private void AppBackdropComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isLoading) return;
-        var selectedItem = AppBackdropComboBox.SelectedItem as ComboBoxItem;
-        var tag = selectedItem?.Tag as string;
+        var tag = (AppBackdropComboBox.SelectedItem as ComboBoxItem)?.Tag as string;
         if (tag != null && App.Current is App myApp && myApp.MainWindowInstance != null)
         {
-            // Instant live preview
             SettingsManager.Instance.AppBackdropType = tag;
-            myApp.MainWindowInstance.ApplyBackdropSettings();
             myApp.MainWindowInstance.ApplyThemeSettings();
         }
     }
 
     private void TrayBackdropToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        // Settings are stored in memory and applied to tray window dynamically upon opening or clicking Apply
+        if (_isLoading) return;
+        SettingsManager.Instance.TrayBackdropType = TrayBackdropToggle.IsOn ? "Acrylic" : "None";
+        if (App.Current is App myApp && myApp.MainWindowInstance != null)
+            myApp.MainWindowInstance.ApplyBackdropSettings();
     }
 
     private void AppThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isLoading) return;
-        if (!(App.Current is App myApp) || myApp.MainWindowInstance == null) return;
+        if (App.Current is not App myApp || myApp.MainWindowInstance == null) return;
 
-        var item = AppThemeComboBox.SelectedItem as ComboBoxItem;
-        var tag = item?.Tag as string ?? "Standard";
-
-        // Instant live preview — temporarily apply the theme without saving
+        var tag = (AppThemeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Dark";
         SettingsManager.Instance.AppTheme = tag;
         myApp.MainWindowInstance.ApplyThemeSettings();
+
+        // Refresh dynamic code-behind badges to match newly selected theme
+        RefreshLocalizedDynamicLabels();
     }
 
     private void UpdateServiceStatusInSettings()
@@ -1388,35 +1065,45 @@ public sealed partial class SettingsPage : Page
         bool isInstalled = ZapretService.IsServiceInstalled();
         string status = ZapretService.GetServiceStatus();
 
-        if (SettingsServiceStatusText == null || SettingsToggleServiceButtonText == null || SettingsRemoveServiceButton == null) return;
+        if (SettingsServiceStatusText == null || SettingsToggleServiceButtonText == null || SettingsRemoveServiceButton == null)
+            return;
 
         if (isInstalled)
         {
-            SettingsServiceStatusText.Text = status == "RUNNING"
-                ? "Служба установлена и активно работает (RUNNING)"
-                : $"Служба установлена (Статус: {status})";
-            SettingsServiceStatusText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 185, 129)); // Green
-            SettingsToggleServiceButtonText.Text = status == "RUNNING" ? "Перезапустить службу" : "Запустить службу";
+            SettingsServiceStatusText.Text = LocalizationService.T(
+                $"Статус: {ZapretService.FormatServiceStatusRu(status)}",
+                $"Status: {ZapretService.FormatServiceStatusRu(status)}");
+            SettingsServiceStatusText.Foreground = status == "RUNNING"
+                ? ThemeTokens.GetBrush("StatusSuccessBrush")
+                : ThemeTokens.GetBrush("StatusWarningBrush");
+            SettingsToggleServiceButtonText.Text = status == "RUNNING"
+                ? LocalizationService.T("Перезапустить службу", "Restart service")
+                : LocalizationService.T("Запустить службу", "Start service");
             SettingsRemoveServiceButton.Visibility = Visibility.Visible;
         }
         else
         {
-            SettingsServiceStatusText.Text = "Служба не установлена в системе";
-            SettingsServiceStatusText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 161, 161, 170)); // Grey
-            SettingsToggleServiceButtonText.Text = "Установить службу";
+            SettingsServiceStatusText.Text = LocalizationService.T("Служба не установлена", "Service not installed");
+            SettingsServiceStatusText.Foreground = ThemeTokens.GetBrush("TextSecondaryBrush");
+            SettingsToggleServiceButtonText.Text = LocalizationService.T("Установить службу", "Install service");
             SettingsRemoveServiceButton.Visibility = Visibility.Collapsed;
         }
     }
 
     private void SettingsToggleServiceButton_Click(object sender, RoutedEventArgs e)
     {
-        string currentPreset = SettingsManager.Instance.LastSelectedPreset;
-        if (string.IsNullOrEmpty(currentPreset)) currentPreset = "general.bat";
+        string currentPreset = string.IsNullOrEmpty(SettingsManager.Instance.LastSelectedPreset)
+            ? "general.bat"
+            : SettingsManager.Instance.LastSelectedPreset;
 
-        string gameFilter = LoadGameFilterSettings();
-
-        ZapretService.InstallService(currentPreset, gameFilter);
+        string gameFilter = PresetManager.GetGameFilterConfig().Mode;
+        string resultMsg = ZapretService.InstallService(currentPreset, gameFilter);
         UpdateServiceStatusInSettings();
+        if (!ZapretService.IsServiceInstalled() && SettingsServiceStatusText != null)
+        {
+            SettingsServiceStatusText.Text = resultMsg;
+            SettingsServiceStatusText.Foreground = ThemeTokens.GetBrush("StatusDangerBrush");
+        }
     }
 
     private void SettingsRemoveServiceButton_Click(object sender, RoutedEventArgs e)
@@ -1425,4 +1112,3 @@ public sealed partial class SettingsPage : Page
         UpdateServiceStatusInSettings();
     }
 }
-

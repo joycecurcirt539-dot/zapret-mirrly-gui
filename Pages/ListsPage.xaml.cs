@@ -1,5 +1,10 @@
 using System;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Navigation;
+using ZapretMirrlyGUI.Services;
 using ZapretMirrlyGUI.ViewModels;
 
 namespace ZapretMirrlyGUI.Pages;
@@ -13,7 +18,7 @@ public class StringToGeometryConverter : Microsoft.UI.Xaml.Data.IValueConverter
             try
             {
                 var xaml = $"<Geometry xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">{pathData}</Geometry>";
-                return Microsoft.UI.Xaml.Markup.XamlReader.Load(xaml);
+                return XamlReader.Load(xaml);
             }
             catch { }
         }
@@ -26,6 +31,7 @@ public class StringToGeometryConverter : Microsoft.UI.Xaml.Data.IValueConverter
 public sealed partial class ListsPage : Page
 {
     public ListsViewModel ViewModel { get; } = new();
+    private bool _isFirstLoad = true;
 
     public ListsPage()
     {
@@ -33,17 +39,50 @@ public sealed partial class ListsPage : Page
         Loaded += ListsPage_Loaded;
     }
 
-    private bool _isFirstLoad = true;
-
-    private void ListsPage_Loaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private void ListsPage_Loaded(object sender, RoutedEventArgs e)
     {
+        LocalizationService.ApplyToTree(this);
+        ViewModel.RefreshLocalizedMetadata();
         if (_isFirstLoad)
         {
             _isFirstLoad = false;
-            // Animate master list sidebar emerging directly from main sidebar
-            Services.AnimationHelper.AnimateElementEntrance(ListsSidebarGrid, -120, 0, 1.0, 260, 0);
-            // Animate right editor workspace area
-            Services.AnimationHelper.AnimateElementEntrance(ListsEditorGrid, 50, 0, 0.95, 280, 50);
+            AnimationHelper.AnimateElementEntrance(ListsSidebarGrid, -12, 0, 0.985, 200, 0);
+            AnimationHelper.AnimateElementEntrance(ListsEditorGrid, 12, 0, 0.985, 200, 30);
+        }
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (!ViewModel.IsModified)
+            ViewModel.ReloadFromDisk();
+    }
+
+    private void SaveChangesButton_Click(object sender, RoutedEventArgs e) => SaveAndFlash();
+
+    private void SaveAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        SaveAndFlash();
+        args.Handled = true;
+    }
+
+    private void SaveAndFlash()
+    {
+        ViewModel.SaveCurrentFileCommand.Execute(null);
+        AnimationHelper.ShowInlineBannerAsync(
+            ListsInlineBanner,
+            ListsInlineLabel,
+            LocalizationService.T($"Файл {ViewModel.ActiveFileName} сохранён", $"File {ViewModel.ActiveFileName} saved"),
+            isError: false);
+    }
+
+    private void FindNextButton_Click(object sender, RoutedEventArgs e)
+    {
+        int idx = ViewModel.FindFirstMatchIndex(out int len);
+        if (idx >= 0 && len > 0)
+        {
+            ListEditorTextBox.Focus(FocusState.Programmatic);
+            ListEditorTextBox.Select(idx, len);
         }
     }
 }

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -8,14 +10,13 @@ using Microsoft.UI.Xaml.Media.Animation;
 namespace ZapretMirrlyGUI.Services;
 
 /// <summary>
-/// High-performance hardware composition animation engine for WinUI 3 page & panel transitions.
-/// Designed for 120Hz+ displays with smooth Easing functions and zero-layout-thrashing transforms.
+/// GPU-accelerated animation primitives for WinUI 3 transitions, status feedback, and micro-interactions.
+/// Kept within &lt;= 220ms CubicEase EaseOut without exaggerated bounce or layout-thrashing properties.
 /// </summary>
 public static class AnimationHelper
 {
-    /// <summary>
-    /// Ensures element has a valid RenderTransform setup containing TranslateTransform & ScaleTransform.
-    /// </summary>
+    private static readonly Dictionary<FrameworkElement, CancellationTokenSource> _bannerTokens = new();
+
     public static void EnsureRenderTransforms(
         UIElement element,
         out TranslateTransform translateTransform,
@@ -76,17 +77,16 @@ public static class AnimationHelper
         element.RenderTransform = newTransformGroup;
     }
 
-    /// <summary>
-    /// Animates an element with entrance slide, scale, and fade.
-    /// </summary>
     public static void AnimateElementEntrance(
         UIElement element,
         double offsetX, double offsetY,
-        double scaleFrom = 0.98,
-        int durationMs = 240,
+        double scaleFrom = 0.985,
+        int durationMs = 200,
         int delayMs = 0,
         EasingFunctionBase? easing = null)
     {
+        if (element == null) return;
+
         EnsureRenderTransforms(element, out var translate, out var scale);
 
         translate.X = offsetX;
@@ -101,44 +101,41 @@ public static class AnimationHelper
             sb.BeginTime = TimeSpan.FromMilliseconds(delayMs);
         }
 
-        var defaultEasing = easing ?? new QuarticEase { EasingMode = EasingMode.EaseOut };
+        var curve = easing ?? new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        // X Translation
         if (Math.Abs(offsetX) > 0.01)
         {
             var animX = new DoubleAnimation
             {
                 To = 0.0,
                 Duration = TimeSpan.FromMilliseconds(durationMs),
-                EasingFunction = defaultEasing
+                EasingFunction = curve
             };
             Storyboard.SetTarget(animX, translate);
             Storyboard.SetTargetProperty(animX, "X");
             sb.Children.Add(animX);
         }
 
-        // Y Translation
         if (Math.Abs(offsetY) > 0.01)
         {
             var animY = new DoubleAnimation
             {
                 To = 0.0,
                 Duration = TimeSpan.FromMilliseconds(durationMs),
-                EasingFunction = defaultEasing
+                EasingFunction = curve
             };
             Storyboard.SetTarget(animY, translate);
             Storyboard.SetTargetProperty(animY, "Y");
             sb.Children.Add(animY);
         }
 
-        // Scale
         if (Math.Abs(scaleFrom - 1.0) > 0.001)
         {
             var animScaleX = new DoubleAnimation
             {
                 To = 1.0,
                 Duration = TimeSpan.FromMilliseconds(durationMs),
-                EasingFunction = defaultEasing
+                EasingFunction = curve
             };
             Storyboard.SetTarget(animScaleX, scale);
             Storyboard.SetTargetProperty(animScaleX, "ScaleX");
@@ -148,14 +145,13 @@ public static class AnimationHelper
             {
                 To = 1.0,
                 Duration = TimeSpan.FromMilliseconds(durationMs),
-                EasingFunction = defaultEasing
+                EasingFunction = curve
             };
             Storyboard.SetTarget(animScaleY, scale);
             Storyboard.SetTargetProperty(animScaleY, "ScaleY");
             sb.Children.Add(animScaleY);
         }
 
-        // Fade In
         var animFade = new DoubleAnimation
         {
             To = 1.0,
@@ -169,20 +165,125 @@ public static class AnimationHelper
         sb.Begin();
     }
 
-    /// <summary>
-    /// Animates an element with exit slide, scale, and fade out.
-    /// </summary>
+    public static void AnimatePanelSwitch(UIElement panel, int durationMs = 160)
+    {
+        AnimateElementEntrance(panel, 0, 8, scaleFrom: 0.99, durationMs: durationMs, delayMs: 0);
+    }
+
+    public static Storyboard CreateStatusPulseStoryboard(UIElement target)
+    {
+        var sb = new Storyboard
+        {
+            RepeatBehavior = RepeatBehavior.Forever,
+            AutoReverse = true
+        };
+
+        var opacityAnim = new DoubleAnimation
+        {
+            From = 1.0,
+            To = 0.55,
+            Duration = TimeSpan.FromMilliseconds(1300),
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        Storyboard.SetTarget(opacityAnim, target);
+        Storyboard.SetTargetProperty(opacityAnim, "Opacity");
+        sb.Children.Add(opacityAnim);
+        return sb;
+    }
+
+    public static async void FlashCopyConfirmationAsync(FontIcon icon, string originalGlyph = "\uE8C8")
+    {
+        if (icon == null) return;
+
+        var localForeground = icon.ReadLocalValue(IconElement.ForegroundProperty);
+        icon.Glyph = "\uE73E";
+        if (Application.Current.Resources.TryGetValue("StatusSuccessBrush", out var successObj) && successObj is Brush successBrush)
+        {
+            icon.Foreground = successBrush;
+        }
+        else if (Application.Current.Resources.ThemeDictionaries.TryGetValue(
+                     icon.ActualTheme == ElementTheme.Light ? "Light" : "Dark", out var dictObj) &&
+                 dictObj is ResourceDictionary themeDict &&
+                 themeDict.TryGetValue("StatusSuccessBrush", out var themedBrush) &&
+                 themedBrush is Brush tb)
+        {
+            icon.Foreground = tb;
+        }
+
+        AnimateElementEntrance(icon, 0, 0, scaleFrom: 0.9, durationMs: 140);
+
+        await Task.Delay(1400);
+        try
+        {
+            icon.Glyph = originalGlyph;
+            if (localForeground == DependencyProperty.UnsetValue)
+            {
+                icon.ClearValue(IconElement.ForegroundProperty);
+            }
+            else if (localForeground is Brush b)
+            {
+                icon.Foreground = b;
+            }
+        }
+        catch { }
+    }
+
+    public static async void ShowInlineBannerAsync(Border banner, TextBlock label, string message, bool isError = false, int durationMs = 2600)
+    {
+        if (banner == null || label == null) return;
+
+        if (_bannerTokens.TryGetValue(banner, out var oldCts))
+        {
+            oldCts.Cancel();
+            oldCts.Dispose();
+        }
+        var cts = new CancellationTokenSource();
+        _bannerTokens[banner] = cts;
+
+        label.Text = message;
+
+        var themeKey = banner.ActualTheme == ElementTheme.Light ? "Light" : "Dark";
+        if (Application.Current.Resources.ThemeDictionaries.TryGetValue(themeKey, out var dictObj) &&
+            dictObj is ResourceDictionary dict)
+        {
+            string fgKey = isError ? "StatusDangerBrush" : "StatusSuccessBrush";
+            string bgKey = isError ? "StatusDangerBgBrush" : "StatusSuccessBgBrush";
+            string brKey = isError ? "StatusDangerBorderBrush" : "StatusSuccessBorderBrush";
+
+            if (dict.TryGetValue(fgKey, out var fgObj) && fgObj is Brush fg) label.Foreground = fg;
+            if (dict.TryGetValue(bgKey, out var bgObj) && bgObj is Brush bg) banner.Background = bg;
+            if (dict.TryGetValue(brKey, out var brObj) && brObj is Brush br) banner.BorderBrush = br;
+        }
+
+        banner.Visibility = Visibility.Visible;
+        AnimateElementEntrance(banner, 0, -4, scaleFrom: 0.98, durationMs: 160);
+
+        try
+        {
+            await Task.Delay(durationMs, cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                await AnimateElementExitAsync(banner, 0, -4, scaleTo: 0.98, durationMs: 130);
+                if (!cts.IsCancellationRequested)
+                {
+                    banner.Visibility = Visibility.Collapsed;
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
     public static async Task AnimateElementExitAsync(
         UIElement element,
         double targetOffsetX, double targetOffsetY,
         double scaleTo = 0.97,
-        int durationMs = 120)
+        int durationMs = 130)
     {
         EnsureRenderTransforms(element, out var translate, out var scale);
 
         var tcs = new TaskCompletionSource<bool>();
         var sb = new Storyboard();
-        var easing = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
 
         if (Math.Abs(targetOffsetX) > 0.01)
         {
@@ -249,69 +350,14 @@ public static class AnimationHelper
         await tcs.Task;
     }
 
-    /// <summary>
-    /// Executes a liquid spring pulse on orb/status indicators (Scale 0.4 -> 1.12 -> 1.0).
-    /// </summary>
-    public static void AnimateOrbLiquidPulse(
-        UIElement element,
-        int durationMs = 320,
-        int delayMs = 0)
+    public static void AnimateOrbLiquidPulse(UIElement element, int durationMs = 200, int delayMs = 0)
     {
-        EnsureRenderTransforms(element, out _, out var scale);
-
-        scale.ScaleX = 0.4;
-        scale.ScaleY = 0.4;
-        element.Opacity = 0.0;
-
-        var sb = new Storyboard();
-        if (delayMs > 0)
-        {
-            sb.BeginTime = TimeSpan.FromMilliseconds(delayMs);
-        }
-
-        var backEasing = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.6 };
-
-        var animScaleX = new DoubleAnimation
-        {
-            To = 1.0,
-            Duration = TimeSpan.FromMilliseconds(durationMs),
-            EasingFunction = backEasing
-        };
-        Storyboard.SetTarget(animScaleX, scale);
-        Storyboard.SetTargetProperty(animScaleX, "ScaleX");
-        sb.Children.Add(animScaleX);
-
-        var animScaleY = new DoubleAnimation
-        {
-            To = 1.0,
-            Duration = TimeSpan.FromMilliseconds(durationMs),
-            EasingFunction = backEasing
-        };
-        Storyboard.SetTarget(animScaleY, scale);
-        Storyboard.SetTargetProperty(animScaleY, "ScaleY");
-        sb.Children.Add(animScaleY);
-
-        var animFade = new DoubleAnimation
-        {
-            To = 1.0,
-            Duration = TimeSpan.FromMilliseconds(durationMs / 2),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        Storyboard.SetTarget(animFade, element);
-        Storyboard.SetTargetProperty(animFade, "Opacity");
-        sb.Children.Add(animFade);
-
-        sb.Begin();
+        AnimateElementEntrance(element, 0, 0, scaleFrom: 0.92, durationMs: Math.Min(220, durationMs), delayMs: delayMs);
     }
 
-    /// <summary>
-    /// Executes exit animation for the given page.
-    /// </summary>
     public static async Task AnimatePageExitAsync(Page page)
     {
         if (page == null) return;
-
-        // General page fade and subtle scale down exit
-        await AnimateElementExitAsync(page, 0, 15, scaleTo: 0.96, durationMs: 130);
+        await AnimateElementExitAsync(page, 0, 8, scaleTo: 0.985, durationMs: 120);
     }
 }

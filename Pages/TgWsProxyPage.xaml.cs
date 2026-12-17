@@ -1,7 +1,10 @@
 using System;
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
+using ZapretMirrlyGUI.Services;
 using ZapretMirrlyGUI.ViewModels;
 
 namespace ZapretMirrlyGUI.Pages;
@@ -9,38 +12,70 @@ namespace ZapretMirrlyGUI.Pages;
 public sealed partial class TgWsProxyPage : Page
 {
     public TgWsProxyViewModel ViewModel { get; } = new();
+    private bool _isFirstLoad = true;
+    private Storyboard? _pulseStoryboard;
 
     public TgWsProxyPage()
     {
         InitializeComponent();
-
-        ViewModel.PropertyChanged += (s, e) =>
-        {
-            if (e.PropertyName == nameof(ViewModel.LaunchLogText))
-            {
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    LogScrollViewer.ChangeView(null, LogScrollViewer.ScrollableHeight, null);
-                });
-            }
-        };
-
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         Loaded += TgWsProxyPage_Loaded;
+        Unloaded += TgWsProxyPage_Unloaded;
+        AdvancedDpiExpander.Expanding += async (s, e) =>
+        {
+            await System.Threading.Tasks.Task.Delay(120);
+            DispatcherQueue.TryEnqueue(() =>
+                TgRightScrollViewer?.ChangeView(null, TgRightScrollViewer.ScrollableHeight, null, false));
+        };
     }
 
-    private bool _isFirstLoad = true;
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ViewModel.LaunchLogText))
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                LogScrollViewer?.ChangeView(null, LogScrollViewer.ScrollableHeight, null, true);
+            });
+        }
+        else if (e.PropertyName == nameof(ViewModel.IsRunning))
+        {
+            DispatcherQueue.TryEnqueue(SyncStatusPulse);
+        }
+    }
 
     private void TgWsProxyPage_Loaded(object sender, RoutedEventArgs e)
     {
+        LocalizationService.ApplyToTree(this);
+        SyncStatusPulse();
+
         if (_isFirstLoad)
         {
             _isFirstLoad = false;
-            Services.AnimationHelper.AnimateElementEntrance(TopTgMetricsPanel, 0, -30, 1.0, 200, 0);
-            Services.AnimationHelper.AnimateElementEntrance(TgLeftMonitorPanel, -40, 0, 0.98, 240, 30);
-            Services.AnimationHelper.AnimateOrbLiquidPulse(StatusOrbOuter, 340, 60);
-            Services.AnimationHelper.AnimateElementEntrance(ConnectTelegramButton, 0, 0, 0.90, 260, 80, new Microsoft.UI.Xaml.Media.Animation.BackEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut, Amplitude = 0.5 });
-            Services.AnimationHelper.AnimateElementEntrance(TgLogCard, 0, 40, 0.95, 270, 120);
-            Services.AnimationHelper.AnimateElementEntrance(TgRightScrollViewer, 50, 0, 0.96, 260, 140);
+            AnimationHelper.AnimateElementEntrance(TgHeaderGrid, 0, -10, 0.99, 180, 0);
+            AnimationHelper.AnimateElementEntrance(TgLeftMonitorPanel, -12, 0, 0.985, 200, 20);
+            AnimationHelper.AnimateElementEntrance(TgLogCard, 0, 10, 0.985, 210, 50);
+            AnimationHelper.AnimateElementEntrance(TgRightScrollViewer, 12, 0, 0.985, 200, 40);
+        }
+    }
+
+    private void TgWsProxyPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        _pulseStoryboard?.Stop();
+        StatusBadgeBox.Opacity = 1.0;
+    }
+
+    private void SyncStatusPulse()
+    {
+        if (ViewModel.IsRunning && IsLoaded)
+        {
+            _pulseStoryboard ??= AnimationHelper.CreateStatusPulseStoryboard(StatusBadgeBox);
+            _pulseStoryboard.Begin();
+        }
+        else
+        {
+            _pulseStoryboard?.Stop();
+            StatusBadgeBox.Opacity = 1.0;
         }
     }
 
@@ -48,43 +83,54 @@ public sealed partial class TgWsProxyPage : Page
     {
         base.OnNavigatedTo(e);
         ViewModel.OnNavigatedTo();
+        SyncStatusPulse();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        _pulseStoryboard?.Stop();
         ViewModel.OnNavigatedFrom();
     }
 
-    private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
+    private async void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.SaveCurrentSettings(this.XamlRoot))
+        if (await ViewModel.SaveAndApplyAsync())
         {
-            var dialog = new ContentDialog
-            {
-                Title = "Успех",
-                Content = "Настройки успешно сохранены.",
-                CloseButtonText = "ОК",
-                XamlRoot = this.XamlRoot
-            };
-            _ = dialog.ShowAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                SaveStatusBanner,
+                SaveStatusLabel,
+                LocalizationService.T("Параметры mirrlyengine сохранены и применены", "mirrlyengine settings saved and applied"),
+                isError: false);
+        }
+        else if (!string.IsNullOrEmpty(ViewModel.ErrorBannerText))
+        {
+            AnimationHelper.ShowInlineBannerAsync(SaveStatusBanner, SaveStatusLabel, ViewModel.ErrorBannerText, isError: true);
         }
     }
 
-    private void OpenMobileAppReleases_Click(object sender, RoutedEventArgs e)
+    private void ResetCacheButton_Click(object sender, RoutedEventArgs e)
     {
-        try
+        if (ViewModel.ArmOrResetCalibrationCache())
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases") { UseShellExecute = true });
+            AnimationHelper.ShowInlineBannerAsync(
+                SaveStatusBanner,
+                SaveStatusLabel,
+                LocalizationService.T("Кэш калибровки сброшен", "Calibration cache cleared"),
+                isError: false);
         }
-        catch { }
     }
 
-    private void ShowMobileGuideButton_Click(object sender, RoutedEventArgs e)
+    private void CopyLinkButton_Click(object sender, RoutedEventArgs e)
     {
-        if (App.Current is App myApp && myApp.MainWindowInstance != null)
-        {
-            myApp.MainWindowInstance.NavigateToPublic("guide", 1);
-        }
+        ViewModel.CopyProxyLinkCommand.Execute(null);
+        AnimationHelper.FlashCopyConfirmationAsync(CopyLinkIcon, "\uE71B");
+    }
+
+    private void CopyLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.CopyLogCommand.Execute(null);
+        if (!string.IsNullOrEmpty(ViewModel.LaunchLogText))
+            AnimationHelper.FlashCopyConfirmationAsync(CopyLogIcon);
     }
 }

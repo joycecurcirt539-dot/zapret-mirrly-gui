@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -17,6 +18,16 @@ public static class AssetsExtractor
         return Path.Combine(GetAppDataRoot(), "Assets");
     }
 
+    public static string GetNativePath()
+    {
+        return Path.Combine(GetAppDataRoot(), "native");
+    }
+
+    public static string GetMirrlyEngineDllPath()
+    {
+        return Path.Combine(GetNativePath(), "mirrlyengine.dll");
+    }
+
     public static string GetZapretPath()
     {
         return Path.Combine(GetAppDataRoot(), "zapret");
@@ -31,7 +42,7 @@ public static class AssetsExtractor
         }
 
         var versionFile = Path.Combine(appDataRoot, "gui_version.txt");
-        var currentVersion = "1.2.0";
+        var currentVersion = AppUpdateService.CurrentGuiVersion;
         bool versionChanged = true;
 
         if (File.Exists(versionFile))
@@ -39,7 +50,7 @@ public static class AssetsExtractor
             try
             {
                 var savedVersion = File.ReadAllText(versionFile).Trim();
-                if (savedVersion == currentVersion)
+                if (string.Equals(savedVersion, currentVersion, StringComparison.OrdinalIgnoreCase))
                 {
                     versionChanged = false;
                 }
@@ -49,56 +60,16 @@ public static class AssetsExtractor
 
         if (versionChanged || force)
         {
-            try
-            {
-                var winwsPath = Path.Combine(GetZapretPath(), "bin", "winws.exe");
-                if (File.Exists(winwsPath))
-                {
-                    File.Delete(winwsPath);
-                }
-            }
-            catch { }
-
-            // Clean up old incorrect extraction paths directly in appDataRoot
-            try
-            {
-                var oldBin = Path.Combine(appDataRoot, "bin");
-                if (Directory.Exists(oldBin)) Directory.Delete(oldBin, true);
-
-                var oldLists = Path.Combine(appDataRoot, "lists");
-                if (Directory.Exists(oldLists)) Directory.Delete(oldLists, true);
-
-                var oldUtils = Path.Combine(appDataRoot, "utils");
-                if (Directory.Exists(oldUtils)) Directory.Delete(oldUtils, true);
-
-                var oldServiceBat = Path.Combine(appDataRoot, "service.bat");
-                if (File.Exists(oldServiceBat)) File.Delete(oldServiceBat);
-
-                if (Directory.Exists(appDataRoot))
-                {
-                    foreach (var file in Directory.GetFiles(appDataRoot, "*.bat"))
-                    {
-                        try { File.Delete(file); } catch { }
-                    }
-                    foreach (var file in Directory.GetFiles(appDataRoot, "general*"))
-                    {
-                        try { File.Delete(file); } catch { }
-                    }
-                }
-            }
-            catch { }
+            CleanupLegacyZapretFiles(appDataRoot);
         }
 
         var assembly = Assembly.GetExecutingAssembly();
 
-        // 1. Extract Assets
+        // 1. Extract UI Assets
         var assetsDir = GetAssetsPath();
-        if (!Directory.Exists(assetsDir))
-        {
-            Directory.CreateDirectory(assetsDir);
-        }
+        Directory.CreateDirectory(assetsDir);
 
-        string[] assets = { "AppIcon.ico", "SidebarLogoNav.png", "dalink-qr-code.png", "tg-proxy-logo.png" };
+        string[] assets = { "AppIcon.ico", "SidebarLogoNav.png", "cloudtips-qr-code.png" };
         foreach (var asset in assets)
         {
             string destPath = Path.Combine(assetsDir, asset);
@@ -114,46 +85,17 @@ public static class AssetsExtractor
             }
         }
 
-        // 2. Extract Zapret zip archive
+        // 2. Extract mirrlyengine.dll native binary
+        ExtractMirrlyEngineDll(assembly, versionChanged || force);
+
+        // 3. Extract Zapret v2.0.0 archive
         var zapretDir = GetZapretPath();
+        var winws2Path = Path.Combine(zapretDir, "bin", "winws2.exe");
+        var luaBlobsPath = Path.Combine(zapretDir, "lua", "blobs.lua");
 
-        if (!Directory.Exists(zapretDir) || !File.Exists(Path.Combine(zapretDir, "bin", "winws.exe")) || force)
+        if (!Directory.Exists(zapretDir) || !File.Exists(winws2Path) || !File.Exists(luaBlobsPath) || versionChanged || force)
         {
-            string resourceName = "ZapretMirrlyGUI.Assets.zapret.zip";
-            using var stream = assembly.GetManifestResourceStream(resourceName);
-            if (stream != null)
-            {
-                using var archive = new ZipArchive(stream);
-                foreach (var entry in archive.Entries)
-                {
-                    if (string.IsNullOrEmpty(entry.Name)) continue;
-
-                    var destPath = Path.GetFullPath(Path.Combine(zapretDir, entry.FullName));
-
-                    if (!destPath.StartsWith(zapretDir, StringComparison.OrdinalIgnoreCase)) continue;
-
-                    // If it is a list file, only overwrite if it is a system file and version changed
-                    if (entry.FullName.StartsWith("lists/", StringComparison.OrdinalIgnoreCase) && File.Exists(destPath))
-                    {
-                        if (!versionChanged && !force)
-                        {
-                            continue;
-                        }
-                    }
-
-                    var parentDir = Path.GetDirectoryName(destPath);
-                    if (parentDir != null && !Directory.Exists(parentDir))
-                    {
-                        Directory.CreateDirectory(parentDir);
-                    }
-
-                    try
-                    {
-                        entry.ExtractToFile(destPath, true);
-                    }
-                    catch { }
-                }
-            }
+            ExtractZapretArchive(assembly, zapretDir, versionChanged || force);
         }
 
         if (versionChanged || force)
@@ -166,23 +108,142 @@ public static class AssetsExtractor
         }
     }
 
+    private static void ExtractMirrlyEngineDll(Assembly assembly, bool overwrite)
+    {
+        var nativeDir = GetNativePath();
+        Directory.CreateDirectory(nativeDir);
+
+        var destDll = GetMirrlyEngineDllPath();
+        if (File.Exists(destDll) && !overwrite)
+        {
+            return;
+        }
+
+        const string resourceName = "ZapretMirrlyGUI.Assets.mirrlyengine.dll";
+        using var stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream == null) return;
+
+        try
+        {
+            using var fileStream = File.Create(destDll);
+            stream.CopyTo(fileStream);
+        }
+        catch
+        {
+            // DLL may already be loaded in-process during forced reset; keep existing loaded binary.
+        }
+    }
+
+    private static void ExtractZapretArchive(Assembly assembly, string zapretDir, bool overwriteLists)
+    {
+        const string resourceName = "ZapretMirrlyGUI.Assets.zapret.zip";
+        using var stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream == null) return;
+
+        using var archive = new ZipArchive(stream);
+        foreach (var entry in archive.Entries)
+        {
+            if (string.IsNullOrEmpty(entry.Name)) continue;
+
+            var destPath = Path.GetFullPath(Path.Combine(zapretDir, entry.FullName));
+            if (!destPath.StartsWith(zapretDir, StringComparison.OrdinalIgnoreCase)) continue;
+
+            var fileName = Path.GetFileName(destPath);
+            bool isUserList = fileName.EndsWith("-user.txt", StringComparison.OrdinalIgnoreCase);
+
+            // Never clobber user-customized lists if they already exist
+            if (isUserList && File.Exists(destPath))
+            {
+                continue;
+            }
+
+            if (entry.FullName.StartsWith("lists/", StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(destPath) && !overwriteLists)
+            {
+                continue;
+            }
+
+            var parentDir = Path.GetDirectoryName(destPath);
+            if (parentDir != null && !Directory.Exists(parentDir))
+            {
+                Directory.CreateDirectory(parentDir);
+            }
+
+            try
+            {
+                entry.ExtractToFile(destPath, true);
+            }
+            catch { }
+        }
+    }
+
+    private static void CleanupLegacyZapretFiles(string appDataRoot)
+    {
+        try
+        {
+            var zapretDir = GetZapretPath();
+            var legacyWinws = Path.Combine(zapretDir, "bin", "winws.exe");
+            if (File.Exists(legacyWinws))
+            {
+                try { File.Delete(legacyWinws); } catch { }
+            }
+
+            // Remove stale v1 bat files in extracted zapret root before unpacking v2
+            if (Directory.Exists(zapretDir))
+            {
+                foreach (var file in Directory.GetFiles(zapretDir, "*.bat"))
+                {
+                    try { File.Delete(file); } catch { }
+                }
+            }
+
+            var legacyQr = Path.Combine(GetAssetsPath(), "dalink-qr-code.png");
+            if (File.Exists(legacyQr))
+            {
+                try { File.Delete(legacyQr); } catch { }
+            }
+
+            // Clean up old incorrect extraction paths directly in appDataRoot
+            var oldBin = Path.Combine(appDataRoot, "bin");
+            if (Directory.Exists(oldBin)) Directory.Delete(oldBin, true);
+
+            var oldLists = Path.Combine(appDataRoot, "lists");
+            if (Directory.Exists(oldLists)) Directory.Delete(oldLists, true);
+
+            var oldUtils = Path.Combine(appDataRoot, "utils");
+            if (Directory.Exists(oldUtils)) Directory.Delete(oldUtils, true);
+
+            var oldServiceBat = Path.Combine(appDataRoot, "service.bat");
+            if (File.Exists(oldServiceBat)) File.Delete(oldServiceBat);
+
+            foreach (var file in Directory.GetFiles(appDataRoot, "*.bat"))
+            {
+                try { File.Delete(file); } catch { }
+            }
+            foreach (var file in Directory.GetFiles(appDataRoot, "general*"))
+            {
+                try { File.Delete(file); } catch { }
+            }
+        }
+        catch { }
+    }
+
     public static void CleanAndReinstall()
     {
-        // 1. Stop bypass and clean winws/WinDivert instances
+        // 1. Stop bypass and clean winws/winws2/WinDivert instances
         try
         {
             ZapretService.StopBypass();
         }
         catch { }
 
-        // Give OS a little time to release file/driver locks
         System.Threading.Thread.Sleep(800);
 
         var zapretDir = GetZapretPath();
 
-        // 2. Backup user domain lists
+        // 2. Backup user domain lists & ipset backup
         var listsDir = Path.Combine(zapretDir, "lists");
-        var backupListFiles = new System.Collections.Generic.Dictionary<string, string>();
+        var backupListFiles = new Dictionary<string, string>();
         if (Directory.Exists(listsDir))
         {
             try
@@ -227,10 +288,7 @@ public static class AssetsExtractor
         if (backupListFiles.Count > 0)
         {
             var newListsDir = Path.Combine(zapretDir, "lists");
-            if (!Directory.Exists(newListsDir))
-            {
-                Directory.CreateDirectory(newListsDir);
-            }
+            Directory.CreateDirectory(newListsDir);
 
             foreach (var kvp in backupListFiles)
             {

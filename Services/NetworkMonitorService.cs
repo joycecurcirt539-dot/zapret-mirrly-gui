@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
@@ -73,32 +72,26 @@ public static class NetworkMonitorService
             return;
         }
 
-        System.Diagnostics.Debug.WriteLine("[NetworkMonitorService] Network change detected. Restarting active bypasses...");
-
-        // 1. Notify UI that reconnection has started (Spinning ProgressRing + Amber status)
+        System.Diagnostics.Debug.WriteLine("[NetworkMonitorService] Network change detected. Updating active bypasses...");
         OnNetworkConnecting?.Invoke("Переподключение...");
 
         try
         {
-            // 2. Restart DPI Bypass if it was running
             if (dpiWasRunning)
             {
                 var activePreset = SettingsManager.Instance.LastSelectedPreset;
-                var gameFilter = GetActiveGameFilterMode();
+                var gf = PresetManager.GetGameFilterConfig();
                 ZapretService.StopBypass();
-                await Task.Delay(500);
-                ZapretService.StartBypass(activePreset, gameFilter);
+                await Task.Delay(400);
+                ZapretService.StartBypass(activePreset, gf.Mode);
             }
 
-            // 3. Restart TG WS Proxy if it was running
             if (tgWasRunning)
             {
-                TgWsProxyService.StopProxy();
-                await Task.Delay(300);
-                TgWsProxyService.StartProxy();
+                // mirrlyengine supports in-place network handover without restarting the listener.
+                TgWsProxyService.NotifyNetworkChanged();
             }
 
-            // 4. Measure real network latency / probe connectivity
             string dpiPingText = "";
             bool dpiSuccess = false;
             if (dpiWasRunning)
@@ -112,34 +105,17 @@ public static class NetworkMonitorService
             bool tgSuccess = false;
             if (tgWasRunning)
             {
-                int tgPort = SettingsManager.Instance.TgWsProxyPort;
-                var tgProbe = await NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", tgPort, 1200);
+                var tgProbe = await NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", TgWsProxyService.ActivePort, 1200);
                 tgSuccess = tgProbe.IsSuccess;
                 tgPingText = tgProbe.FormattedText;
             }
 
-            // 5. Notify UI of final connection & latency results
             OnNetworkResult?.Invoke(dpiSuccess, tgSuccess, dpiPingText, tgPingText);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[NetworkMonitorService] Error during auto-restart: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[NetworkMonitorService] Error during network handover: {ex.Message}");
             OnNetworkResult?.Invoke(false, false, "Ошибка", "Ошибка");
-        }
-    }
-
-    private static string GetActiveGameFilterMode()
-    {
-        try
-        {
-            var root = ZapretService.FindZapretRoot();
-            var file = Path.Combine(root, "utils", "game_filter.enabled");
-            if (!File.Exists(file)) return "disabled";
-            return File.ReadAllText(file).Trim().ToLower();
-        }
-        catch
-        {
-            return "disabled";
         }
     }
 }

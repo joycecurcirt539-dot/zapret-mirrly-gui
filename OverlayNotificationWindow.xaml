@@ -11,87 +11,69 @@
         <DesktopAcrylicBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="RootContainer" Background="Transparent" RenderTransformOrigin="0.5,0.5">
+    <Grid x:Name="RootContainer" Background="{ThemeResource TrayWindowBackground}" RenderTransformOrigin="0.5,0.5">
         <Grid.RenderTransform>
-            <TranslateTransform x:Name="ContainerTransform" Y="-12"/>
+            <TranslateTransform x:Name="ContainerTransform" Y="-8"/>
         </Grid.RenderTransform>
 
         <Grid.Resources>
-            <!-- Show Animation: Slide down & Fade in -->
             <Storyboard x:Name="ShowStoryboard">
-                <DoubleAnimation Storyboard.TargetName="RootContainer"
-                                 Storyboard.TargetProperty="Opacity"
-                                 From="0" To="1"
-                                 Duration="0:0:0.25">
+                <DoubleAnimation Storyboard.TargetName="RootContainer" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.18">
                     <DoubleAnimation.EasingFunction>
                         <CubicEase EasingMode="EaseOut"/>
                     </DoubleAnimation.EasingFunction>
                 </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetName="ContainerTransform"
-                                 Storyboard.TargetProperty="Y"
-                                 From="-12" To="0"
-                                 Duration="0:0:0.25">
+                <DoubleAnimation Storyboard.TargetName="ContainerTransform" Storyboard.TargetProperty="Y" From="-8" To="0" Duration="0:0:0.18">
                     <DoubleAnimation.EasingFunction>
                         <CubicEase EasingMode="EaseOut"/>
                     </DoubleAnimation.EasingFunction>
                 </DoubleAnimation>
             </Storyboard>
 
-            <!-- Hide Animation: Slide up & Fade out -->
             <Storyboard x:Name="HideStoryboard">
-                <DoubleAnimation Storyboard.TargetName="RootContainer"
-                                 Storyboard.TargetProperty="Opacity"
-                                 From="1" To="0"
-                                 Duration="0:0:0.20">
+                <DoubleAnimation Storyboard.TargetName="RootContainer" Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.14">
                     <DoubleAnimation.EasingFunction>
-                        <CubicEase EasingMode="EaseIn"/>
+                        <CubicEase EasingMode="EaseOut"/>
                     </DoubleAnimation.EasingFunction>
                 </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetName="ContainerTransform"
-                                 Storyboard.TargetProperty="Y"
-                                 From="0" To="-12"
-                                 Duration="0:0:0.20">
+                <DoubleAnimation Storyboard.TargetName="ContainerTransform" Storyboard.TargetProperty="Y" From="0" To="-8" Duration="0:0:0.14">
                     <DoubleAnimation.EasingFunction>
-                        <CubicEase EasingMode="EaseIn"/>
+                        <CubicEase EasingMode="EaseOut"/>
                     </DoubleAnimation.EasingFunction>
                 </DoubleAnimation>
             </Storyboard>
         </Grid.Resources>
 
-        <!-- 1. Pure Status Notification Panel (Stacked Vertically, Icons + Real Ping Latency ONLY) -->
-        <Border x:Name="StatusPanel" Padding="8,4" Background="Transparent" BorderThickness="0" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Visible">
-            <StackPanel Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <!-- Row 1: DPI Icon + Ping -->
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Viewbox Width="13" Height="13" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <!-- Compact Status Notification Panel -->
+        <Border x:Name="StatusPanel" Padding="10,6" Background="Transparent" BorderThickness="0" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Visible">
+            <StackPanel Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                    <Viewbox Width="12" Height="12" VerticalAlignment="Center">
                         <Canvas Width="24" Height="24">
                             <Path x:Name="DpiIconPath"
                                   Data="F1 M13 3 L8 14 L12.2 14 L11 21 L16 10 L11.8 10 Z"
-                                  Fill="#00F5D4" />
+                                  Fill="{ThemeResource StatusSuccessBrush}" />
                         </Canvas>
                     </Viewbox>
-                    <TextBlock x:Name="DpiPingText" Text="-- мс" FontSize="10.5" FontWeight="Bold" Foreground="#00F5D4" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="DpiPingText" Text="--" FontSize="11" FontWeight="SemiBold" FontFamily="Consolas" Foreground="{ThemeResource StatusSuccessBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <!-- Row 2: Telegram Icon + Ping -->
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Viewbox Width="13" Height="13" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                    <Viewbox Width="12" Height="12" VerticalAlignment="Center">
                         <Canvas Width="24" Height="24">
                             <Path x:Name="TgIconPath"
                                   Data="M3 12 L21 4 L14 20 L10 14 Z"
-                                  Fill="#FF453A" />
+                                  Fill="{ThemeResource StatusDangerBrush}" />
                         </Canvas>
                     </Viewbox>
-                    <TextBlock x:Name="TgPingText" Text="-- мс" FontSize="10.5" FontWeight="Bold" Foreground="#FF453A" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TgPingText" Text="--" FontSize="11" FontWeight="SemiBold" FontFamily="Consolas" Foreground="{ThemeResource StatusDangerBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <!-- 2. Connecting Panel: Pure minimal spinning amber ProgressRing without text -->
+        <!-- Reconnecting Spinner -->
         <Border x:Name="ConnectingPanel" Padding="0" Background="Transparent" BorderThickness="0" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-            <Grid Width="42" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <ProgressRing x:Name="ConnectingRing" IsActive="True" Width="18" Height="18" Foreground="#FF9F1C" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Grid>
+            <ProgressRing x:Name="ConnectingRing" IsActive="True" Width="20" Height="20" Foreground="{ThemeResource BrandAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
     </Grid>
 </Window>

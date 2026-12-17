@@ -1,45 +1,39 @@
-using System.IO;
+using System;
 using System.Diagnostics;
+using System.IO;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Animation;
+using Windows.ApplicationModel.DataTransfer;
 using ZapretMirrlyGUI.Services;
 
 namespace ZapretMirrlyGUI.Pages;
 
 public sealed partial class SupportPage : Page
 {
+    private const string PrimaryCloudTipsUrl = "https://pay.cloudtips.ru/p/e8c24aee";
+    private bool _isFirstLoad = true;
+
     public SupportPage()
     {
         InitializeComponent();
 
         var assetsPath = AssetsExtractor.GetAssetsPath();
-        var qrPath = Path.Combine(assetsPath, "dalink-qr-code.png");
+        var qrPath = Path.Combine(assetsPath, "cloudtips-qr-code.png");
         if (!File.Exists(qrPath))
-        {
-            qrPath = Path.Combine(AppContext.BaseDirectory, "Assets", "dalink-qr-code.png");
-        }
+            qrPath = Path.Combine(AppContext.BaseDirectory, "Assets", "cloudtips-qr-code.png");
         if (File.Exists(qrPath))
-        {
             QrCodeImage.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(qrPath));
-        }
     }
-
-    private bool _isFirstLoad = true;
 
     private void Page_Loaded(object sender, RoutedEventArgs e)
     {
-        // Start QR animations
-        QrSpinStoryboard.Begin();
-        QrGlowStoryboard.Begin();
-
+        LocalizationService.ApplyToTree(this);
         if (_isFirstLoad)
         {
             _isFirstLoad = false;
-            // Trigger smooth page entrance animations once on initial load
-            AnimationHelper.AnimateElementEntrance(SupportHeaderPanel, 0, -20, 1.0, 220, 0);
-            AnimationHelper.AnimateElementEntrance(SupportQrHeroCard, -80, 0, 0.88, 300, 40, new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 });
-            AnimationHelper.AnimateElementEntrance(SupportRightColumn, 60, 20, 0.96, 280, 80);
+            AnimationHelper.AnimateElementEntrance(SupportHeaderPanel, 0, -10, 0.99, 180, 0);
+            AnimationHelper.AnimateElementEntrance(SupportQrHeroCard, -12, 0, 0.985, 200, 20);
+            AnimationHelper.AnimateElementEntrance(SupportRightColumn, 12, 0, 0.985, 200, 40);
         }
     }
 
@@ -53,5 +47,17 @@ public sealed partial class SupportPage : Page
             }
             catch { }
         }
+    }
+
+    private void CopyDonateLinkButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dp = new DataPackage();
+            dp.SetText(PrimaryCloudTipsUrl);
+            Clipboard.SetContent(dp);
+            AnimationHelper.FlashCopyConfirmationAsync(CopyDonateIcon, "\uE8C8");
+        }
+        catch { }
     }
 }
