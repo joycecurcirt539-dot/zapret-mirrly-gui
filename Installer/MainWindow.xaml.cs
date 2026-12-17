@@ -157,8 +157,8 @@ public partial class MainWindow : Window
             ? $"Обнаружено: Windows {_report.OsMajor}.{_report.OsMinor} (сборка {_report.OsBuild}), x64: {(_report.Is64BitOs ? "Да" : "Нет")}"
             : $"Detected: Windows {_report.OsMajor}.{_report.OsMinor} (build {_report.OsBuild}), x64: {(_report.Is64BitOs ? "Yes" : "No")}";
         UnsupportedReasonText.Text = _ru
-            ? "Zapret Mirrly GUI v2.1.0 требует Windows 10 версии 1809 (сборка 17763) или выше (64-bit x64), либо Windows 11 x64. Компоненты WinUI 3, .NET 10, Mirrlyengine V6 и winws2.exe не могут работать на Windows 7 / 8 / 8.1 и 32-разрядных системах."
-            : "Zapret Mirrly GUI v2.1.0 requires Windows 10 1809 (build 17763) or later (64-bit x64), or Windows 11 x64. WinUI 3, .NET 10, Mirrlyengine V6, and winws2.exe cannot run on Windows 7 / 8 / 8.1 or 32-bit OS.";
+            ? "Zapret Mirrly GUI v2.1.1 требует Windows 10 версии 1809 (сборка 17763) или выше (64-bit x64), либо Windows 11 x64. Компоненты WinUI 3, .NET 10, Mirrlyengine V6 и winws2.exe не могут работать на Windows 7 / 8 / 8.1 и 32-разрядных системах."
+            : "Zapret Mirrly GUI v2.1.1 requires Windows 10 1809 (build 17763) or later (64-bit x64), or Windows 11 x64. WinUI 3, .NET 10, Mirrlyengine V6, and winws2.exe cannot run on Windows 7 / 8 / 8.1 or 32-bit OS.";
 
         UninstallTitleText.Text = _ru ? "Удаление Zapret Mirrly GUI" : "Uninstall Zapret Mirrly GUI";
         UninstallDescText.Text = _ru

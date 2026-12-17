@@ -529,7 +529,7 @@ public sealed partial class TrayWindow : Window
                 : (string.Equals(SettingsManager.Instance.ProxyMode, "SOCKS5", StringComparison.OrdinalIgnoreCase)
                     ? SettingsManager.Instance.Socks5ProxyPort
                     : SettingsManager.Instance.TgWsProxyPort);
-            var tgTask = NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", tgPort, 1500);
+            var tgTask = NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", tgPort, 2000);
 
             await Task.WhenAll(dpiTask, tgTask);
 
@@ -542,7 +542,16 @@ public sealed partial class TrayWindow : Window
                     TrayDpiPingText.Text = ZapretService.IsRunning && dpiRes.IsSuccess ? $"{dpiRes.LatencyMs} {LocalizationService.T("мс", "ms")}" : (ZapretService.IsRunning ? dpiRes.FormattedText : LocalizationService.T("-- мс", "-- ms"));
 
                 if (TrayTgPingText != null)
-                    TrayTgPingText.Text = TgWsProxyService.IsRunning && tgRes.IsSuccess ? $"{tgRes.LatencyMs} {LocalizationService.T("мс", "ms")}" : LocalizationService.T("-- мс", "-- ms");
+                {
+                    if (!TgWsProxyService.IsRunning)
+                        TrayTgPingText.Text = LocalizationService.T("-- мс", "-- ms");
+                    else if (tgRes.LatencyMs >= 0)
+                        TrayTgPingText.Text = $"{tgRes.LatencyMs} {LocalizationService.T("мс", "ms")}";
+                    else if (tgRes.IsProxyActiveNoRtt)
+                        TrayTgPingText.Text = "OK";
+                    else
+                        TrayTgPingText.Text = LocalizationService.T("-- мс", "-- ms");
+                }
             });
         }
         finally

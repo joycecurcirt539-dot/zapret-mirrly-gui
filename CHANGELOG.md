@@ -4,6 +4,19 @@
 
 ---
 
+## [v2.1.1] — 2026-12-17
+### Монохромная иконка в трее и исправление статуса прокси в HUD
+
+* **Монохромная иконка в трее**:
+  * Добавлены многоразрешенные иконки `AppIconMonoLight.ico` и `AppIconMonoDark.ico` (16–48 px) и переключатель **«Монохромная иконка в трее»** в разделе **«Настройки -> Приложение -> Оформление и эффекты»**.
+  * Иконка автоматически адаптируется под цвет панели задач Windows (`SystemUsesLightTheme` через `WM_SETTINGCHANGE`), корректно освобождает GDI-дескрипторы (`DestroyIcon`) и восстанавливается после перезапуска Explorer (`TaskbarCreated`).
+* **Исправление статуса прокси в правом верхнем HUD-оверлее и трее**:
+  * Исправлен разбор JSON-полей телеметрии `mirrlyengine` в `TgWsProxyService.GetStatsSnapshot()` (`bytes_up`/`bytes_down`, `connections_*`, `balancer_*`, маршруты `routes[*].rankings[*].probe_rtt_ms` и закреплённый домен из `applied_profile.flowseal_dc_domains`).
+  * В `NetworkLatencyService.MeasureTgProxyDcLatencyAsync` прямое зондирование заблокированных DC IP заменено на проверку активного транспорта `ProbeTransportHealth`, пинг активного edge-домена и честную проверку доступности локального слушателя (`OK`), исключив ложный статус `--` при работающем прокси.
+  * В `OverlayNotificationWindow.ShowHotKeyToast` реализован параллельный запуск замеров с актуальным портом `TgWsProxyService.ActivePort` и защитой от устаревших ответов.
+
+---
+
 ## [v2.1.0] — 2026-12-17
 ### Фирменный установщик, деинсталлятор и настраиваемые горячие клавиши
 

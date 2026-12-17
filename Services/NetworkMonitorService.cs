@@ -105,9 +105,11 @@ public static class NetworkMonitorService
             bool tgSuccess = false;
             if (tgWasRunning)
             {
-                var tgProbe = await NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", TgWsProxyService.ActivePort, 1200);
+                var tgProbe = await NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", TgWsProxyService.ActivePort, 2200);
                 tgSuccess = tgProbe.IsSuccess;
-                tgPingText = tgProbe.FormattedText;
+                tgPingText = tgProbe.LatencyMs >= 0
+                    ? $"{tgProbe.LatencyMs} {LocalizationService.T("мс", "ms")}"
+                    : (tgProbe.IsProxyActiveNoRtt ? "OK" : "--");
             }
 
             OnNetworkResult?.Invoke(dpiSuccess, tgSuccess, dpiPingText, tgPingText);

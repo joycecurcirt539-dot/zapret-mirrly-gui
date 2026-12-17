@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Microsoft.Win32;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -62,6 +63,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         ApplyThemeSettings();
         ApplyBackdropSettings();
+        ApplyTrayIconSettings();
         RootFrame.Navigated += (_, _) =>
         {
             if (RootFrame.Content is DependencyObject page)
@@ -162,6 +164,20 @@ public sealed partial class MainWindow : Window
         if (uMsg == WM_SIZE && wParam.ToInt32() == SIZE_MINIMIZED && SettingsManager.Instance.MinimizeToTrayOnMinimize)
         {
             AppWindow.Hide();
+            return IntPtr.Zero;
+        }
+
+        if (uMsg == WM_SETTINGCHANGE && SettingsManager.Instance.MonochromeTrayIcon)
+        {
+            ApplyTrayIconSettings();
+        }
+
+        if (_taskbarCreatedMsg != 0 && uMsg == _taskbarCreatedMsg && _nid.hWnd != IntPtr.Zero)
+        {
+            if (_trayIconHandle == IntPtr.Zero)
+                _trayIconHandle = LoadTrayIconHandle(GetTargetTrayIconFileName());
+            _nid.hIcon = _trayIconHandle;
+            Shell_NotifyIcon(NIM_ADD, ref _nid);
             return IntPtr.Zero;
         }
 
@@ -330,6 +346,15 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadImage(IntPtr hInst, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint RegisterWindowMessage(string lpString);
+
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
@@ -337,14 +362,18 @@ public sealed partial class MainWindow : Window
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     private const int NIM_ADD = 0x00000000;
+    private const int NIM_MODIFY = 0x00000001;
     private const int NIM_DELETE = 0x00000002;
     private const int NIF_MESSAGE = 0x00000001;
     private const int NIF_ICON = 0x00000002;
     private const int NIF_TIP = 0x00000004;
     private const uint IMAGE_ICON = 1;
     private const uint LR_LOADFROMFILE = 0x00000010;
+    private const int SM_CXSMICON = 49;
+    private const int SM_CYSMICON = 50;
     private const int SW_RESTORE = 9;
     private const uint WM_SIZE = 0x0005;
+    private const uint WM_SETTINGCHANGE = 0x001A;
     private const int SIZE_MINIMIZED = 1;
     private const int WM_APP = 0x8000;
     private const int TRAY_CALLBACK_MSG = WM_APP + 100;
@@ -354,19 +383,60 @@ public sealed partial class MainWindow : Window
     private const int WM_COMMAND = 0x0111;
 
     private NOTIFYICONDATA _nid;
+    private IntPtr _trayIconHandle = IntPtr.Zero;
+    private string _activeTrayIconFile = "";
+    private uint _taskbarCreatedMsg;
     private bool _forceClose = false;
     private TrayWindow? _trayWindow;
 
-    private void InitializeTrayIcon(IntPtr hWnd)
+    private static bool IsWindowsTaskbarLight()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            if (key?.GetValue("SystemUsesLightTheme") is int val)
+                return val == 1;
+        }
+        catch { }
+        return false;
+    }
+
+    private static string GetTargetTrayIconFileName()
+    {
+        if (!SettingsManager.Instance.MonochromeTrayIcon)
+            return "AppIcon.ico";
+
+        return IsWindowsTaskbarLight() ? "AppIconMonoDark.ico" : "AppIconMonoLight.ico";
+    }
+
+    private static IntPtr LoadTrayIconHandle(string iconFileName)
     {
         var assetsPath = AssetsExtractor.GetAssetsPath();
-        var iconPath = Path.Combine(assetsPath, "AppIcon.ico");
+        var iconPath = Path.Combine(assetsPath, iconFileName);
         if (!File.Exists(iconPath))
-            iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+            iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", iconFileName);
+        if (!File.Exists(iconPath) && !string.Equals(iconFileName, "AppIcon.ico", StringComparison.OrdinalIgnoreCase))
+        {
+            iconPath = Path.Combine(assetsPath, "AppIcon.ico");
+            if (!File.Exists(iconPath))
+                iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        }
 
-        IntPtr hIcon = IntPtr.Zero;
-        if (File.Exists(iconPath))
-            hIcon = LoadImage(IntPtr.Zero, iconPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
+        if (!File.Exists(iconPath))
+            return IntPtr.Zero;
+
+        int cx = Math.Max(16, GetSystemMetrics(SM_CXSMICON));
+        int cy = Math.Max(16, GetSystemMetrics(SM_CYSMICON));
+        return LoadImage(IntPtr.Zero, iconPath, IMAGE_ICON, cx, cy, LR_LOADFROMFILE);
+    }
+
+    private void InitializeTrayIcon(IntPtr hWnd)
+    {
+        _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
+        string iconFile = GetTargetTrayIconFileName();
+        IntPtr hIcon = LoadTrayIconHandle(iconFile);
+        _trayIconHandle = hIcon;
+        _activeTrayIconFile = iconFile;
 
         _nid = new NOTIFYICONDATA
         {
@@ -382,10 +452,41 @@ public sealed partial class MainWindow : Window
         Shell_NotifyIcon(NIM_ADD, ref _nid);
     }
 
+    public void ApplyTrayIconSettings()
+    {
+        if (_nid.hWnd == IntPtr.Zero) return;
+
+        string targetFile = GetTargetTrayIconFileName();
+        if (string.Equals(targetFile, _activeTrayIconFile, StringComparison.OrdinalIgnoreCase) && _trayIconHandle != IntPtr.Zero)
+            return;
+
+        IntPtr newHandle = LoadTrayIconHandle(targetFile);
+        if (newHandle == IntPtr.Zero) return;
+
+        IntPtr oldHandle = _trayIconHandle;
+        _trayIconHandle = newHandle;
+        _activeTrayIconFile = targetFile;
+        _nid.hIcon = newHandle;
+        _nid.uFlags = NIF_ICON;
+        Shell_NotifyIcon(NIM_MODIFY, ref _nid);
+        _nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+
+        if (oldHandle != IntPtr.Zero && oldHandle != newHandle)
+            DestroyIcon(oldHandle);
+    }
+
     private void RemoveTrayIcon()
     {
         if (_nid.hWnd != IntPtr.Zero)
+        {
             Shell_NotifyIcon(NIM_DELETE, ref _nid);
+            _nid.hWnd = IntPtr.Zero;
+        }
+        if (_trayIconHandle != IntPtr.Zero)
+        {
+            DestroyIcon(_trayIconHandle);
+            _trayIconHandle = IntPtr.Zero;
+        }
     }
 
     private void RestoreWindow()
@@ -568,37 +669,24 @@ public sealed partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(changelog))
         {
             changelog = LocalizationService.T(
-                @"### Zapret Mirrly GUI v2.1.0
+                @"### Zapret Mirrly GUI v2.1.1
 
-• **Ядро zapret2 (Flowseal v2.0.0)**:
-  - Переход на winws2.exe и Lua-стратегии, включая пресеты ALT14 и FAKE TLS AUTO ALT4.
-  - Настройка YouTube WS (`disabled` / `ws-fake` / `ws-disorder` / `ws-disorder2`), замена активных UDP-фейков и диапазон портов GameFilter.
-  - Обновленная диагностика стратегий и 16 системных проверок Flowseal.
+Изменения по сравнению с v2.1.0:
+• **Монохромная иконка в трее**:
+  - Добавлен переключатель «Монохромная иконка в трее» в разделе «Настройки -> Приложение -> Оформление и эффекты».
+  - Автоматически переключается между светлым и тёмным контуром под тему панели задач Windows (`WM_SETTINGCHANGE`) и сохраняется при перезапуске Explorer.
+• **Исправление статуса прокси в HUD-оверлее и трее**:
+  - Исправлен разбор JSON-полей телеметрии `mirrlyengine` (`bytes_up`/`bytes_down`, `connections_*`, `balancer_*`, маршруты `routes[*].rankings[*].probe_rtt_ms` и закреплённые домены Auto-Pilot).
+  - Зондирование переведено на активный транспорт `ProbeTransportHealth` и проверку активного edge-домена с честным статусом `OK` вместо ложного `--` при работающем прокси.",
+                @"### Zapret Mirrly GUI v2.1.1
 
-• **Telegram Proxy на базе mirrlyengine (Rust)**:
-  - Полная замена устаревшего прокси на нативный движок `mirrlyengine.dll` (MTProto + SOCKS5).
-  - Auto-Pilot (`Manual` / `Full Auto` / `Emergency Rescue`), встроенный DoH, обход TLS DPI, телеметрия и калибровка.
-  - Исправлено быстрое подключение в Telegram (`tg://`): прямой запуск активного клиента и резервный поиск через реестр, стандартные пути и `https://t.me`.
-
-• **Интерфейс и стабильность**:
-  - Единая система тем (Тёмная, Чёрный графит, Светлая), обновленный виджет трея, выбор языка `RU / EN` и компактная компоновка без лишних вкладок.
-  - Полноценная настройка глобальных горячих клавиш в разделе «Настройки -> Приложение» с записью любых сочетаний и проверкой системных конфликтов.
-  - Стилизованный установщик `ZapretMirrlyGUI-Setup.exe` с проверкой Windows 10 1809+ x64, автоустановкой VC++ Redistributable x64 и расширенным логом ошибок запуска.
-  - Актуализирован раздел экосистемы MirrlyDev на вкладке «Поддержать» (`Mirrly TG Proxy`, `MirrlyGram`, `MirrlyBench`, `Mirrly`, сайт MirrlyDev).",
-                @"### Zapret Mirrly GUI v2.1.0
-
-• **zapret2 Core (Flowseal v2.0.0)**:
-  - Switched to winws2.exe and Lua desync strategies, including ALT14 and FAKE TLS AUTO ALT4 presets.
-  - YouTube WS profile (`disabled` / `ws-fake` / `ws-disorder` / `ws-disorder2`), active UDP fake replacement, and GameFilter port ranges.
-  - Updated strategy diagnostics and all 16 Flowseal system checks.
-
-• **Telegram Proxy powered by mirrlyengine (Rust)**:
-  - Replaced legacy proxy stack with native `mirrlyengine.dll` (MTProto + SOCKS5).
-  - Auto-Pilot (`Manual` / `Full Auto` / `Emergency Rescue`), built-in DoH, TLS DPI bypass, telemetry, and calibration.
-  - Fixed one-click Telegram connection (`tg://`): direct handoff to running clients with registry, install-path, and `https://t.me` fallbacks.
-
-• **Interface & Localization**:
-  - Unified Dark / Pitch Graphite / Light theme system, redesigned tray widget, RU / EN localization, customizable global hotkeys, stylized Setup installer with VC++ x64 preflight, and updated MirrlyDev ecosystem links.");
+Changes since v2.1.0:
+• **Monochrome system tray icon**:
+  - Added the ""Monochrome tray icon"" toggle under Settings -> Application -> Appearance & Effects.
+  - Adapts automatically to dark/light Windows taskbar theme (`WM_SETTINGCHANGE`) and survives Explorer restarts.
+• **Fixed proxy status in HUD overlay and tray**:
+  - Fixed `mirrlyengine` telemetry JSON field mapping (`bytes_up`/`bytes_down`, `connections_*`, `balancer_*`, `routes[*].rankings[*].probe_rtt_ms`, and Auto-Pilot pinned domains).
+  - Switched latency probing to `ProbeTransportHealth` and active edge checks with an `OK` status fallback instead of `--` while the proxy is running.");
         }
 
         ShowVersionModal(
@@ -1040,6 +1128,7 @@ public sealed partial class MainWindow : Window
         }
 
         ApplyBackdropSettings();
+        ApplyTrayIconSettings();
 
         if (AppUpdateService.LastCheckResult != null)
             UpdateSidebarStatus(AppUpdateService.LastCheckResult);

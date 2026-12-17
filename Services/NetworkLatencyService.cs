@@ -16,12 +16,14 @@ public class LatencyResult
     public long LatencyMs { get; set; } = -1;
     public bool IsBlocked { get; set; } = false;
     public bool IsTlsError { get; set; } = false;
-    public bool IsSuccess => LatencyMs >= 0 && !IsBlocked && !IsTlsError;
+    public bool IsProxyActiveNoRtt { get; set; } = false;
+    public bool IsSuccess => (LatencyMs >= 0 || IsProxyActiveNoRtt) && !IsBlocked && !IsTlsError;
 
     public string FormattedText =>
         IsTlsError ? LocalizationService.T("Ошибка TLS", "TLS error") :
         IsBlocked ? LocalizationService.T("Заблокирован", "Blocked") :
-        (IsSuccess ? $"{LatencyMs} {LocalizationService.T("мс", "ms")}" : LocalizationService.T("Недоступен", "Unavailable"));
+        (LatencyMs >= 0 ? $"{LatencyMs} {LocalizationService.T("мс", "ms")}" :
+        (IsProxyActiveNoRtt ? "OK" : LocalizationService.T("Недоступен", "Unavailable")));
 }
 
 public static class NetworkLatencyService
@@ -39,7 +41,7 @@ public static class NetworkLatencyService
         {
             Timeout = TimeSpan.FromSeconds(3)
         };
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.1.0");
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.1.1");
     }
 
     private static bool HasAuthenticationException(Exception ex)
@@ -147,16 +149,18 @@ public static class NetworkLatencyService
     }
 
     /// <summary>
-    /// Measures Telegram DC latency using mirrlyengine balancer telemetry or native PingHost probe.
+    /// Measures Telegram proxy latency using mirrlyengine balancer telemetry, active edge transport probe,
+    /// or local listener verification as a non-deceptive alive fallback.
     /// </summary>
     public static Task<LatencyResult> MeasureTgProxyDcLatencyAsync(string dcName, int localProxyPort, int timeoutMs = 2000)
     {
         return Task.Run(() =>
         {
+            int effectivePort = TgWsProxyService.ActivePort > 0 ? TgWsProxyService.ActivePort : localProxyPort;
             var result = new LatencyResult
             {
                 TargetName = dcName,
-                Url = $"127.0.0.1:{localProxyPort}",
+                Url = $"127.0.0.1:{effectivePort}",
                 LatencyMs = -1,
                 IsBlocked = !TgWsProxyService.IsRunning
             };
@@ -176,29 +180,46 @@ public static class NetworkLatencyService
                     return result;
                 }
 
-                string dcIp = dcName.Equals("DC4", StringComparison.OrdinalIgnoreCase)
-                    ? "149.154.167.91"
-                    : "149.154.167.51";
-                string json = MirrlyEngineNative.ReadAndFreeString(
-                    MirrlyEngineNative.PingHost(dcIp, 443, timeoutMs));
-
-                if (!string.IsNullOrWhiteSpace(json))
+                // Probe the real active proxy uplink (Flowseal Anycast CDN or Worker), never direct blocked DC IPs.
+                var (probeMode, domain) = TgWsProxyService.GetEffectiveTransportProbeTarget();
+                string probeJson = MirrlyEngineNative.ReadAndFreeString(
+                    MirrlyEngineNative.ProbeTransportHealth(probeMode, domain, Math.Clamp(timeoutMs, 1000, 4000)));
+                if (TryExtractAliveRtt(probeJson, out long probeRtt))
                 {
-                    using var doc = JsonDocument.Parse(json);
-                    if (doc.RootElement.TryGetProperty("rtt_ms", out var rttProp) &&
-                        rttProp.TryGetInt64(out var rtt) && rtt >= 0)
+                    result.LatencyMs = Math.Max(1, probeRtt);
+                    result.IsBlocked = false;
+                    return result;
+                }
+
+                // Re-read balancer stats in case background warm-up or probe updated domain rankings.
+                stats = TgWsProxyService.GetStatsSnapshot();
+                if (stats.MinRttMs is > 0 and < 10_000)
+                {
+                    result.LatencyMs = stats.MinRttMs.Value;
+                    result.IsBlocked = false;
+                    return result;
+                }
+
+                if (!string.IsNullOrWhiteSpace(stats.ActiveEdgeDomain))
+                {
+                    string edgeJson = MirrlyEngineNative.ReadAndFreeString(
+                        MirrlyEngineNative.PingHost(stats.ActiveEdgeDomain, 443, Math.Clamp(timeoutMs, 600, 1200)));
+                    if (TryExtractRtt(edgeJson, out long edgeRtt))
                     {
-                        result.LatencyMs = rtt;
+                        result.LatencyMs = Math.Max(1, edgeRtt);
                         result.IsBlocked = false;
                         return result;
                     }
-                    if (doc.RootElement.TryGetProperty("latency_ms", out var latProp) &&
-                        latProp.TryGetInt64(out var lat) && lat >= 0)
-                    {
-                        result.LatencyMs = lat;
-                        result.IsBlocked = false;
-                        return result;
-                    }
+                }
+
+                // Honest alive fallback: proxy is running & healthy/listening even if edge RTT hasn't settled yet.
+                if (TgWsProxyService.IsRunning &&
+                    (stats.HealthyDomains > 0 || stats.PlaneChatsOk || stats.TotalConns > 0 || TgWsProxyService.IsLocalListenerReachable(250)))
+                {
+                    result.LatencyMs = -1;
+                    result.IsProxyActiveNoRtt = true;
+                    result.IsBlocked = false;
+                    return result;
                 }
             }
             catch { }
@@ -207,5 +228,52 @@ public static class NetworkLatencyService
             result.IsBlocked = true;
             return result;
         });
+    }
+
+    private static bool TryExtractAliveRtt(string json, out long rttMs)
+    {
+        rttMs = -1;
+        if (string.IsNullOrWhiteSpace(json)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("alive", out var aliveProp) && aliveProp.ValueKind == JsonValueKind.True)
+            {
+                if (root.TryGetProperty("rtt_ms", out var rttProp) &&
+                    rttProp.TryGetInt64(out var rtt) && rtt >= 0)
+                {
+                    rttMs = rtt;
+                    return true;
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private static bool TryExtractRtt(string json, out long rttMs)
+    {
+        rttMs = -1;
+        if (string.IsNullOrWhiteSpace(json)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("rtt_ms", out var rttProp) &&
+                rttProp.TryGetInt64(out var rtt) && rtt >= 0)
+            {
+                rttMs = rtt;
+                return true;
+            }
+            if (root.TryGetProperty("latency_ms", out var latProp) &&
+                latProp.TryGetInt64(out var lat) && lat >= 0)
+            {
+                rttMs = lat;
+                return true;
+            }
+        }
+        catch { }
+        return false;
     }
 }

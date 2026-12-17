@@ -101,7 +101,7 @@
                                     <FontIcon x:Name="UpdateTooltipIcon" Glyph="&#xE930;" FontSize="13" Foreground="{ThemeResource StatusSuccessBrush}" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="UpdateTooltipTitle" Text="Приложение актуально" FontWeight="SemiBold" FontSize="12.5" Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <TextBlock x:Name="UpdateTooltipDesc" Text="Установлена последняя версия Zapret Mirrly GUI (v2.1.0)." FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="220"/>
+                                <TextBlock x:Name="UpdateTooltipDesc" Text="Установлена последняя версия Zapret Mirrly GUI (v2.1.1)." FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="220"/>
                             </StackPanel>
                         </ToolTip>
                     </ToolTipService.ToolTip>
@@ -215,8 +215,8 @@
                     <!-- Header -->
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock x:Name="UpdateModalTitleText" Text="Что нового в v2.1.0" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
-                            <TextBlock x:Name="UpdateTagNameText" Text="Версия 2.1.0" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="UpdateModalTitleText" Text="Что нового в v2.1.1" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                            <TextBlock x:Name="UpdateTagNameText" Text="Версия 2.1.1" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

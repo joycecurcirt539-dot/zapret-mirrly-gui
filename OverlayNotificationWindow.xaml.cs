@@ -1,5 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -72,6 +74,7 @@ public sealed partial class OverlayNotificationWindow : Window
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
     private static OverlayNotificationWindow? _instance;
+    private static long _toastSequence;
     private readonly DispatcherTimer _hideTimer;
     private bool _isHiding = false;
     private readonly SUBCLASSPROC _subclassCallback;
@@ -173,23 +176,43 @@ public sealed partial class OverlayNotificationWindow : Window
     {
         try
         {
+            long seq = Interlocked.Increment(ref _toastSequence);
             _instance ??= new OverlayNotificationWindow();
             _instance.ApplyThemeInternal();
             _instance.DisplayStatus(dpiRunning, tgRunning, dpiRunning ? "..." : "--", tgRunning ? "..." : "--");
 
+            Task<LatencyResult>? dpiTask = dpiRunning
+                ? NetworkLatencyService.MeasureHttpSniLatencyAsync("YouTube", "https://www.youtube.com/generate_204", 1800)
+                : null;
+            Task<LatencyResult>? tgTask = tgRunning
+                ? NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", TgWsProxyService.ActivePort, 2200)
+                : null;
+
+            if (dpiTask != null && tgTask != null)
+                await Task.WhenAll(dpiTask, tgTask);
+            else if (dpiTask != null)
+                await dpiTask;
+            else if (tgTask != null)
+                await tgTask;
+
+            if (Volatile.Read(ref _toastSequence) != seq)
+                return;
+
+            string msUnit = LocalizationService.T("мс", "ms");
             string dpiPingText = "--";
-            if (dpiRunning)
+            if (dpiRunning && dpiTask != null)
             {
-                var dpiProbe = await NetworkLatencyService.MeasureHttpSniLatencyAsync("YouTube", "https://www.youtube.com/generate_204", 1200);
-                dpiPingText = dpiProbe.IsSuccess ? $"{dpiProbe.LatencyMs} мс" : "--";
+                var dpiProbe = dpiTask.Result;
+                dpiPingText = dpiProbe.LatencyMs >= 0 ? $"{dpiProbe.LatencyMs} {msUnit}" : "--";
             }
 
             string tgPingText = "--";
-            if (tgRunning)
+            if (tgRunning && tgTask != null)
             {
-                int tgPort = SettingsManager.Instance.TgWsProxyPort;
-                var tgProbe = await NetworkLatencyService.MeasureTgProxyDcLatencyAsync("DC2", tgPort, 1000);
-                tgPingText = tgProbe.IsSuccess ? $"{tgProbe.LatencyMs} мс" : "--";
+                var tgProbe = tgTask.Result;
+                tgPingText = tgProbe.LatencyMs >= 0
+                    ? $"{tgProbe.LatencyMs} {msUnit}"
+                    : (tgProbe.IsProxyActiveNoRtt ? "OK" : "--");
             }
 
             _instance.DisplayStatus(dpiRunning, tgRunning, dpiPingText, tgPingText);
@@ -204,6 +227,7 @@ public sealed partial class OverlayNotificationWindow : Window
     {
         try
         {
+            Interlocked.Increment(ref _toastSequence);
             _instance ??= new OverlayNotificationWindow();
             _instance.ApplyThemeInternal();
             _instance.DisplayConnecting();
@@ -218,6 +242,7 @@ public sealed partial class OverlayNotificationWindow : Window
     {
         try
         {
+            Interlocked.Increment(ref _toastSequence);
             _instance ??= new OverlayNotificationWindow();
             _instance.ApplyThemeInternal();
             _instance.DisplayStatus(dpiSuccess, tgSuccess, dpiPingText, tgPingText);

@@ -126,6 +126,16 @@
                                     </StackPanel>
                                     <ToggleSwitch Grid.Column="1" x:Name="TrayBackdropToggle" OnContent="" OffContent="" MinWidth="0" Toggled="TrayBackdropToggle_Toggled" VerticalAlignment="Center" />
                                 </Grid>
+
+                                <Border Style="{StaticResource HairlineDividerStyle}" />
+
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Монохромная иконка в трее" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="Монохромная иконка в области уведомлений, адаптируется под цвет панели задач Windows" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" x:Name="MonochromeTrayIconToggle" OnContent="" OffContent="" MinWidth="0" Toggled="MonochromeTrayIconToggle_Toggled" VerticalAlignment="Center" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 

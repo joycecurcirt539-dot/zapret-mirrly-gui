@@ -69,7 +69,7 @@ public static class AssetsExtractor
         var assetsDir = GetAssetsPath();
         Directory.CreateDirectory(assetsDir);
 
-        string[] assets = { "AppIcon.ico", "SidebarLogoNav.png", "cloudtips-qr-code.png" };
+        string[] assets = { "AppIcon.ico", "AppIconMonoLight.ico", "AppIconMonoDark.ico", "SidebarLogoNav.png", "cloudtips-qr-code.png" };
         foreach (var asset in assets)
         {
             string destPath = Path.Combine(assetsDir, asset);

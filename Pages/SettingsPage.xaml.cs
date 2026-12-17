@@ -23,6 +23,7 @@ public sealed partial class SettingsPage : Page
     private string _savedTrayBackdropType = "Acrylic";
     private string _savedAppTheme = "Dark";
     private string _savedAppLanguage = "auto";
+    private bool _savedMonochromeTrayIcon = false;
     private string _draftHotKeyDpi = HotKeyService.DefaultDpiShortcut;
     private string _draftHotKeyTg = HotKeyService.DefaultTgShortcut;
     private string _draftHotKeyAll = HotKeyService.DefaultAllShortcut;
@@ -179,6 +180,9 @@ public sealed partial class SettingsPage : Page
 
             _savedTrayBackdropType = SettingsManager.Instance.TrayBackdropType;
             TrayBackdropToggle.IsOn = _savedTrayBackdropType == "Acrylic";
+
+            _savedMonochromeTrayIcon = SettingsManager.Instance.MonochromeTrayIcon;
+            MonochromeTrayIconToggle.IsOn = _savedMonochromeTrayIcon;
 
             _savedAppTheme = SettingsManager.Instance.AppTheme;
             if (string.Equals(_savedAppTheme, "Standard", StringComparison.OrdinalIgnoreCase))
@@ -626,6 +630,7 @@ public sealed partial class SettingsPage : Page
             {
                 myApp.MainWindowInstance.ApplyThemeSettings();
                 myApp.MainWindowInstance.ApplyLanguageSettings();
+                myApp.MainWindowInstance.ApplyTrayIconSettings();
             }
             RefreshLocalizedDynamicLabels();
 
@@ -765,11 +770,13 @@ public sealed partial class SettingsPage : Page
             var trayBackdrop = TrayBackdropToggle.IsOn ? "Acrylic" : "None";
             var appTheme = (AppThemeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Dark";
             var appLanguage = LocalizationService.NormalizeSelection((AppLanguageComboBox.SelectedItem as ComboBoxItem)?.Tag as string);
+            bool monochromeTrayIcon = MonochromeTrayIconToggle.IsOn;
 
             SettingsManager.Instance.AppBackdropType = appBackdrop;
             SettingsManager.Instance.TrayBackdropType = trayBackdrop;
             SettingsManager.Instance.AppTheme = appTheme;
             SettingsManager.Instance.AppLanguage = appLanguage;
+            SettingsManager.Instance.MonochromeTrayIcon = monochromeTrayIcon;
 
             CancelHotKeyRecording();
             SettingsManager.Instance.HotKeysEnabled = HotKeysEnabledToggle.IsOn;
@@ -781,6 +788,7 @@ public sealed partial class SettingsPage : Page
             _savedTrayBackdropType = trayBackdrop;
             _savedAppTheme = appTheme;
             _savedAppLanguage = appLanguage;
+            _savedMonochromeTrayIcon = monochromeTrayIcon;
 
             HotKeyRegistrationResult? hkResult = null;
             LocalizationService.SetLanguage(appLanguage, notify: false);
@@ -788,6 +796,7 @@ public sealed partial class SettingsPage : Page
             {
                 myApp.MainWindowInstance.ApplyThemeSettings();
                 myApp.MainWindowInstance.ApplyLanguageSettings();
+                myApp.MainWindowInstance.ApplyTrayIconSettings();
                 hkResult = myApp.MainWindowInstance.ApplyHotKeySettings();
             }
             RefreshLocalizedDynamicLabels();
@@ -830,12 +839,14 @@ public sealed partial class SettingsPage : Page
         SettingsManager.Instance.AppBackdropType = _savedAppBackdropType;
         SettingsManager.Instance.TrayBackdropType = _savedTrayBackdropType;
         SettingsManager.Instance.AppLanguage = _savedAppLanguage;
+        SettingsManager.Instance.MonochromeTrayIcon = _savedMonochromeTrayIcon;
 
         LocalizationService.SetLanguage(_savedAppLanguage, notify: false);
         if (App.Current is App myApp && myApp.MainWindowInstance != null)
         {
             myApp.MainWindowInstance.ApplyThemeSettings();
             myApp.MainWindowInstance.ApplyLanguageSettings();
+            myApp.MainWindowInstance.ApplyTrayIconSettings();
             _ = myApp.MainWindowInstance.ApplyHotKeySettings();
         }
 
@@ -1090,6 +1101,14 @@ public sealed partial class SettingsPage : Page
         SettingsManager.Instance.TrayBackdropType = TrayBackdropToggle.IsOn ? "Acrylic" : "None";
         if (App.Current is App myApp && myApp.MainWindowInstance != null)
             myApp.MainWindowInstance.ApplyBackdropSettings();
+    }
+
+    private void MonochromeTrayIconToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading) return;
+        SettingsManager.Instance.MonochromeTrayIcon = MonochromeTrayIconToggle.IsOn;
+        if (App.Current is App myApp && myApp.MainWindowInstance != null)
+            myApp.MainWindowInstance.ApplyTrayIconSettings();
     }
 
     private void AppThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

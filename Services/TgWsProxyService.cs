@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
@@ -468,18 +469,64 @@ public static class TgWsProxyService
         Log("[AUTOPILOT] Кэш калибровки очищен.");
     }
 
+    public static (int ProbeMode, string Domain) GetEffectiveTransportProbeTarget()
+    {
+        var s = SettingsManager.Instance;
+        string userDomain = (s.TgWsProxyWorkerDomains ?? "")
+            .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault()?.Trim() ?? "";
+
+        bool isSocks5 = string.Equals(
+            IsRunning ? ActiveMode : s.ProxyMode,
+            "SOCKS5",
+            StringComparison.OrdinalIgnoreCase);
+
+        if (isSocks5)
+        {
+            return (s.ProxySocks5UplinkMode == 0 && !string.IsNullOrWhiteSpace(userDomain))
+                ? (2, userDomain)
+                : (1, "");
+        }
+
+        return (s.TgWsProxyCfProxy && !string.IsNullOrWhiteSpace(userDomain))
+            ? (3, userDomain)
+            : (0, "");
+    }
+
+    public static bool IsLocalListenerReachable(int timeoutMs = 250)
+    {
+        if (!IsRunning) return false;
+        int port = ActivePort;
+        if (port <= 0 || port > 65535) return false;
+
+        string rawHost = ActiveHost;
+        string host = (rawHost == "0.0.0.0" || string.IsNullOrWhiteSpace(rawHost)) ? "127.0.0.1" : rawHost;
+
+        try
+        {
+            using var client = new TcpClient();
+            var ar = client.BeginConnect(host, port, null, null);
+            if (!ar.AsyncWaitHandle.WaitOne(Math.Clamp(timeoutMs, 50, 1500)))
+                return false;
+            client.EndConnect(ar);
+            return client.Connected;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static Task<string> ProbeHealthAsync()
     {
         return Task.Run(() =>
         {
             EnsureEngineInitialized();
-            string domain = (SettingsManager.Instance.TgWsProxyWorkerDomains ?? "")
-                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                .FirstOrDefault()?.Trim() ?? "pclead.co.uk";
-            int mode = SettingsManager.Instance.ProxySocks5UplinkMode == 0 ? 0 : 1;
+            var (mode, domain) = GetEffectiveTransportProbeTarget();
+            string label = string.IsNullOrWhiteSpace(domain) ? "Flowseal CDN" : domain;
             string json = MirrlyEngineNative.ReadAndFreeString(
                 MirrlyEngineNative.ProbeTransportHealth(mode, domain, 4000));
-            Log($"[PROBE] Результат проверки транспорта ({domain}): {json}");
+            Log($"[PROBE] Результат проверки транспорта ({label}): {json}");
             return json;
         });
     }
@@ -529,21 +576,34 @@ public static class TgWsProxyService
             var cr = calDoc?.RootElement;
             var br = balDoc?.RootElement;
 
-            ulong tx = GetULong(sr, "tx_bytes");
-            ulong rx = GetULong(sr, "rx_bytes");
-            ulong activeConns = GetULong(sr, "active_conns");
-            ulong totalConns = GetULong(sr, "total_conns");
-            ulong badConns = GetULong(sr, "bad_conns");
+            ulong tx = GetULongAny(sr, "bytes_up", "tx_bytes");
+            ulong rx = GetULongAny(sr, "bytes_down", "rx_bytes");
+            ulong activeConns = GetULongAny(sr, "connections_active", "active_conns");
+            ulong totalConns = GetULongAny(sr, "connections_total", "total_conns");
+            ulong badConns = GetULongAny(sr, "connections_bad", "bad_conns");
             bool netOnline = GetBool(sr, "plane_network_online");
             bool chatsOk = GetBool(sr, "plane_chats_ok");
             bool mediaOk = GetBool(sr, "plane_media_ok");
             bool rescueApplied = GetBool(sr, "emergency_rescue_applied");
             string rescueReason = GetString(sr, "emergency_rescue_reason");
 
-            string activeEdge = GetString(br, "active_domain");
-            int healthyDomains = (int)GetULong(br, "healthy_count");
-            int totalDomains = (int)GetULong(br, "total_count");
-            long? minRtt = TryGetLong(br, "min_rtt_ms");
+            string activeEdge = GetString(sr, "balancer_active_domain");
+            if (string.IsNullOrEmpty(activeEdge))
+                activeEdge = GetString(br, "active_domain");
+
+            int healthyDomains = (int)GetULongAny(sr, "balancer_healthy_domains");
+            if (healthyDomains == 0)
+                healthyDomains = (int)GetULongAny(br, "healthy_count");
+
+            int totalDomains = (int)GetULongAny(sr, "balancer_total_domains");
+            if (totalDomains == 0)
+                totalDomains = (int)GetULongAny(br, "total_count");
+
+            long? minRtt = TryGetLong(br, "min_rtt_ms") ?? TryGetLong(sr, "min_rtt_ms");
+            ExtractBalancerRouteTelemetry(br, ref activeEdge, ref healthyDomains, ref totalDomains, ref minRtt);
+
+            if (string.IsNullOrEmpty(activeEdge))
+                activeEdge = ExtractAutoPilotPinnedEdgeDomain(cr);
 
             string calState = GetString(cr, "state");
             if (string.IsNullOrEmpty(calState)) calState = "idle";
@@ -633,6 +693,116 @@ public static class TgWsProxyService
             if (prop.ValueKind == JsonValueKind.Number && prop.TryGetUInt64(out var val)) return val;
         }
         return 0;
+    }
+
+    private static ulong GetULongAny(JsonElement? el, params string[] names)
+    {
+        if (el is not { ValueKind: JsonValueKind.Object } obj) return 0;
+        foreach (var name in names)
+        {
+            if (obj.TryGetProperty(name, out var prop) &&
+                prop.ValueKind == JsonValueKind.Number &&
+                prop.TryGetUInt64(out var val))
+            {
+                return val;
+            }
+        }
+        return 0;
+    }
+
+    private static void ExtractBalancerRouteTelemetry(
+        JsonElement? balRoot,
+        ref string activeEdge,
+        ref int healthyDomains,
+        ref int totalDomains,
+        ref long? minRtt)
+    {
+        if (balRoot is not { ValueKind: JsonValueKind.Object } obj ||
+            !obj.TryGetProperty("routes", out var routesEl) ||
+            routesEl.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        var uniqueDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var healthySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long? bestHealthyRtt = null;
+        long? bestAnyRtt = null;
+
+        foreach (var route in routesEl.EnumerateArray())
+        {
+            if (route.ValueKind != JsonValueKind.Object) continue;
+
+            if (string.IsNullOrEmpty(activeEdge))
+            {
+                string routeEdge = GetString(route, "active_domain");
+                if (!string.IsNullOrEmpty(routeEdge))
+                    activeEdge = routeEdge;
+            }
+
+            if (!route.TryGetProperty("rankings", out var rankingsEl) ||
+                rankingsEl.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var rank in rankingsEl.EnumerateArray())
+            {
+                if (rank.ValueKind != JsonValueKind.Object) continue;
+
+                string domain = GetString(rank, "domain");
+                ulong consecFail = GetULong(rank, "consecutive_failures");
+                if (!string.IsNullOrEmpty(domain))
+                {
+                    uniqueDomains.Add(domain);
+                    if (consecFail == 0)
+                        healthySet.Add(domain);
+                }
+
+                long? rtt = TryGetLong(rank, "probe_rtt_ms");
+                if (rtt is > 0 and < 10_000)
+                {
+                    if (consecFail == 0 && (bestHealthyRtt == null || rtt.Value < bestHealthyRtt.Value))
+                        bestHealthyRtt = rtt.Value;
+                    if (bestAnyRtt == null || rtt.Value < bestAnyRtt.Value)
+                        bestAnyRtt = rtt.Value;
+                }
+            }
+        }
+
+        if (totalDomains == 0 && uniqueDomains.Count > 0)
+            totalDomains = uniqueDomains.Count;
+        if (healthyDomains == 0 && healthySet.Count > 0)
+            healthyDomains = healthySet.Count;
+        if (minRtt is not (> 0 and < 10_000))
+            minRtt = bestHealthyRtt ?? bestAnyRtt;
+    }
+
+    private static string ExtractAutoPilotPinnedEdgeDomain(JsonElement? calRoot)
+    {
+        if (calRoot is not { ValueKind: JsonValueKind.Object } root ||
+            !root.TryGetProperty("applied_profile", out var profileEl) ||
+            profileEl.ValueKind != JsonValueKind.Object ||
+            !profileEl.TryGetProperty("flowseal_dc_domains", out var pinsEl) ||
+            pinsEl.ValueKind != JsonValueKind.Array)
+        {
+            return "";
+        }
+
+        string fallback = "";
+        foreach (var pin in pinsEl.EnumerateArray())
+        {
+            if (pin.ValueKind != JsonValueKind.Object) continue;
+            string domain = GetString(pin, "domain");
+            if (string.IsNullOrWhiteSpace(domain)) continue;
+
+            if (string.IsNullOrEmpty(fallback))
+                fallback = domain;
+
+            long? dcId = TryGetLong(pin, "dc_id");
+            bool isMedia = GetBool(pin, "is_media");
+            if (dcId == 2 && !isMedia)
+                return domain;
+        }
+        return fallback;
     }
 
     private static long? TryGetLong(JsonElement? el, string name)

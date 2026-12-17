@@ -7,9 +7,9 @@
     <AssemblyName>ZapretMirrlyGUI</AssemblyName>
     <Product>ZapretMirrlyGUI</Product>
     <Title>Zapret Mirrly GUI</Title>
-    <Version>2.1.0</Version>
-    <AssemblyVersion>2.1.0.0</AssemblyVersion>
-    <FileVersion>2.1.0.0</FileVersion>
+    <Version>2.1.1</Version>
+    <AssemblyVersion>2.1.1.0</AssemblyVersion>
+    <FileVersion>2.1.1.0</FileVersion>
     <RootNamespace>ZapretMirrlyGUI</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
@@ -41,6 +41,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\AppIcon.ico" />
+    <EmbeddedResource Include="Assets\AppIconMonoLight.ico" />
+    <EmbeddedResource Include="Assets\AppIconMonoDark.ico" />
     <EmbeddedResource Include="Assets\SidebarLogoNav.png" />
     <EmbeddedResource Include="Assets\cloudtips-qr-code.png" />
     <EmbeddedResource Include="Assets\mirrlyengine.dll" />

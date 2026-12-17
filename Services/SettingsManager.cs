@@ -16,6 +16,7 @@ public class AppSettings
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool MinimizeToTrayOnMinimize { get; set; } = true;
     public bool AskBeforeClosing { get; set; } = false;
+    public bool MonochromeTrayIcon { get; set; } = false;
 
     // mirrlyengine Telegram Proxy settings
     public bool TgWsProxyEnabled { get; set; } = false;

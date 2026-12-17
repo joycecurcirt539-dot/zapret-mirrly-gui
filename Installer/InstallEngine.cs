@@ -14,7 +14,7 @@ internal static class InstallEngine
 {
     public const string AppDisplayName = "Zapret Mirrly GUI";
     public const string AppPublisher = "MirrlyDev";
-    public const string AppVersion = "2.1.0";
+    public const string AppVersion = "2.1.1";
     public const string AppExeName = "ZapretMirrlyGUI.exe";
     public const string UninstallExeName = "Uninstall.exe";
     public const string UninstallRegSubKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ZapretMirrlyGUI";

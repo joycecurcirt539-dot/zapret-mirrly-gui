@@ -27,7 +27,7 @@
                             <TextBlock Text="Zapret Mirrly" FontWeight="SemiBold" FontSize="12" Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                         <Border Grid.Column="1" Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                            <TextBlock x:Name="TrayVersionText" Text="v2.1.0" FontSize="10" Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="TrayVersionText" Text="v2.1.1" FontSize="10" Foreground="{ThemeResource TextSecondaryBrush}" />
                         </Border>
                     </Grid>
 
@@ -254,7 +254,7 @@
                     <Border Style="{StaticResource HairlineDividerStyle}" Margin="6,2" IsTabStop="False" />
 
                     <Border Padding="10,3" IsTabStop="False">
-                        <TextBlock x:Name="MenuVersionText" Text="Zapret Mirrly GUI v2.1.0" FontSize="10" Foreground="{ThemeResource TextMutedBrush}" />
+                        <TextBlock x:Name="MenuVersionText" Text="Zapret Mirrly GUI v2.1.1" FontSize="10" Foreground="{ThemeResource TextMutedBrush}" />
                     </Border>
                 </StackPanel>
             </Grid>
