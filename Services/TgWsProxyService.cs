@@ -571,13 +571,22 @@ public static class TgWsProxyService
         }
     }
 
+    public static bool OpenConnectTelegramLink(out string statusMessage)
+    {
+        string url = GetConnectTelegramUrl();
+        bool ok = TelegramLinkLauncher.TryOpenProxyLink(url, out statusMessage);
+        Log(ok ? $"[PROXY] {statusMessage}" : $"[PROXY ERROR] {statusMessage}");
+        return ok;
+    }
+
     public static string GetConnectTelegramUrl()
     {
         var s = SettingsManager.Instance;
         string rawHost = string.IsNullOrWhiteSpace(ActiveMode) ? s.TgWsProxyHost : _activeHost;
         string host = (rawHost == "0.0.0.0" || string.IsNullOrWhiteSpace(rawHost)) ? "127.0.0.1" : rawHost;
+        string effectiveMode = IsRunning ? ActiveMode : s.ProxyMode;
 
-        if (string.Equals(s.ProxyMode, "SOCKS5", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(effectiveMode, "SOCKS5", StringComparison.OrdinalIgnoreCase))
         {
             int port = IsRunning ? ActivePort : s.Socks5ProxyPort;
             if (!string.IsNullOrWhiteSpace(s.ProxySocks5Username) && !string.IsNullOrWhiteSpace(s.ProxySocks5Password))

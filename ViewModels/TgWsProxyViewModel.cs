@@ -378,14 +378,16 @@ public partial class TgWsProxyViewModel : ObservableObject
     [RelayCommand]
     private void ConnectTelegram()
     {
-        try
+        if (TgWsProxyService.OpenConnectTelegramLink(out var msg))
         {
-            string link = TgWsProxyService.GetConnectTelegramUrl();
-            Process.Start(new ProcessStartInfo(link) { UseShellExecute = true });
+            AppendLogLine($"[GUI] {msg}");
         }
-        catch (Exception ex)
+        else
         {
-            AppendLogLine($"[GUI ERROR] Не удалось открыть ссылку в Telegram: {ex.Message}");
+            CopyProxyLink();
+            AppendLogLine(LocalizationService.T(
+                $"[GUI ERROR] {msg} Ссылка скопирована в буфер обмена.",
+                $"[GUI ERROR] {msg} Link copied to clipboard."));
         }
     }
 

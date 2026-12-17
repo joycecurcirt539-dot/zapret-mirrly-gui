@@ -440,12 +440,7 @@ public sealed partial class TrayWindow : Window
 
     private void ConnectTelegramButton_Click(object sender, RoutedEventArgs e)
     {
-        var url = TgWsProxyService.GetConnectTelegramUrl();
-        try
-        {
-            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-        }
-        catch { }
+        TgWsProxyService.OpenConnectTelegramLink(out _);
         AppWindow.Hide();
     }
 

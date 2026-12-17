@@ -14,7 +14,7 @@
 [![Zapret Engine](https://img.shields.io/badge/zapret2-Flowseal%20v2.0.0-1E293B?logo=github&logoColor=F5A623)](https://github.com/Flowseal/zapret-discord-youtube)
 [![mirrlyengine](https://img.shields.io/badge/Proxy-mirrlyengine%20(Rust)-1E293B?logo=rust&logoColor=DEA584)](https://github.com/joycecurcirt539-dot/mirrlyengine)
 <br/>
-[![Version](https://img.shields.io/badge/Релиз-v2.0.0-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
+[![Version](https://img.shields.io/badge/Релиз-v2.0.1-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
 [![Genesis](https://img.shields.io/badge/Генезис-20.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/joycecurcirt539-dot/zapret-mirrly-gui/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/releases)
 [![Stars](https://img.shields.io/github/stars/joycecurcirt539-dot/zapret-mirrly-gui?color=1E293B&logo=github&logoColor=F5A623)](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui/stargazers)
@@ -208,26 +208,24 @@ flowchart TD
 
 ## 4. Ключевые возможности и модули
 
-### 🎨 Современный Fluent-интерфейс (WinUI 3)
-* **Нативные эффекты DWM**: поддержка подложек Mica, Acrylic и Apple Light Glass с авто-синхронизацией темной и светлой тем Windows.
-* **Высокая плотность компоновки**: продуманное расположение элементов управления без лишних пустых пространств.
-* **Zero-Lag анимации**: аппаратное ускорение рендеринга XAML через Direct3D 12.
+### Современный Fluent-интерфейс (WinUI 3)
+* **Нативные эффекты DWM**: поддержка подложек Mica и Acrylic, темы «Светлая», «Тёмная» и «Чёрный графит (AMOLED)».
+* **Компактная компоновка**: убраны лишние вкладки («Логи», «Инструкция»); журналы и подсказки встроены в рабочие экраны.
+* **Локализация RU / EN**: мгновенное переключение языка интерфейса с сохранением в настройках.
 
-### 🛡️ Интегрированный C# Telegram-прокси (TgWsProxy)
-* **Асинхронная архитектура на Task/ValueTask**: нулевые блокировки UI-потока при обслуживании сотен одновременных медиа-потоков.
-* **Система интеллектуальных пулов (`WsPool`)**: поддержание предпрогретых соединений к серверам Telegram для мгновенного старта воспроизведения видео и голосовых сообщений.
-* **Балансировка и Failover (`SmartFailoverPool`)**: автоматический мониторинг задержек (RTT ping) к DC2 и DC4, детектирование ошибок HTTP 429 и прозрачное переключение узлов.
-* **Поддержка личных Cloudflare Workers**: возможность использования персонального домена для 100% изоляции квоты и максимальной конфиденциальности.
+### Нативный Telegram-прокси (Mirrlyengine V6)
+* **Движок на Rust (`mirrlyengine.dll`)**: локальный сервер `MTProto` и `SOCKS5` с поддержкой раздачи в локальной сети (`0.0.0.0`).
+* **Auto-Pilot и DoH**: автоматический подбор параметров DPI-обхода, встроенный DoH-резолвер, профили TLS-отпечатков и калибровка 3-plane телеметрии (`Сеть`, `Чаты`, `Медиа`).
+* **Надёжное подключение клиента**: прямой запуск активного Telegram / AyuGram / Velogram с резервным поиском по реестру, путям установки и веб-ссылке `https://t.me`.
 
-### ⚡ Полная интеграция с Flowseal Zapret v1.10.3
-* **Новейшая стратегия `ALT13`**: стандартный `ip_id` режим для сервисов Google и оптимизированные фейки для Discord и стриминга.
-* **Экспериментальный профиль `general (EXP)`**: расширенный multisplit с сегментацией ClientHello.
-* **Game Filter (Игровой фильтр с кастомными портами)**: исключение портов популярных онлайн-игр (CS2, Dota 2, Valorant, Apex Legends) и поддержка пользовательских диапазонов портов (например, `1024-1934,1936-65535` для исключения RTMP-стримов).
-* **Режим автообучения (`autohostlist`)**: динамический перехват заблокированных сайтов «на лету» без модификации остального трафика.
+### Интеграция с Flowseal zapret2 (`winws2.exe`)
+* **Актуальные стратегии v2.0.0**: пресеты `ALT1`–`ALT14`, `EXP`, `FAKE TLS AUTO ALT1`–`ALT4`, `SIMPLE FAKE` и режим `YouTube WS` (`disabled`, `ws-fake`, `ws-disorder`, `ws-disorder2`).
+* **GameFilter и замена фейков**: настройка пользовательских диапазонов TCP/UDP и замена активных бинарных UDP-фейков.
+* **Изолированная служба Windows**: развёртывание бинарников и списков в `%ProgramData%\ZapretMirrlyGUI\service\` с проверкой `NTFS ACL` и `SHA-256`.
 
-### 🔍 Комплексная диагностика сети
-* **Анализ системного окружения**: проверка состояния службы BFE (Base Filtering Engine), статуса TCP Timestamps, блокировок драйвера `WinDivert`.
-* **Тестирование доступности сервисов**: пошаговый опрос DNS, TCP Handshake, TLS 1.2/1.3 к серверам YouTube, Discord Gateway, Telegram Web.
+### Комплексная диагностика сети
+* **16 проверок окружения Flowseal v2.0.0**: статус `BFE`, `WinDivert64.sys`, `TCP Timestamps`, системного прокси, DoH, файла `hosts` и конфликтующих фильтров.
+* **Тестирование стратегий**: прогон пресетов с изоляцией от прокси (`curl -q --noproxy *`), строгой проверкой TLS и тестами `DPI Checker (TCP 16-20)`.
 
 ---
 
@@ -248,33 +246,31 @@ flowchart TD
 
 <div align="center">
 
-| Главная панель (Панель управления DPI) | Telegram WS Proxy |
+<img src="docs/assets/release_v2_collage.png" alt="Обзор интерфейса Zapret Mirrly GUI v2" width="940" />
+
+<br/><br/>
+
+| Главная панель (DPI обход `winws2`) | Telegram Proxy (`Mirrlyengine V6`) |
 | :-: | :-: |
-| <img src="docs/screenshots/dashboard.png" alt="Панель управления DPI" width="460" /> | <img src="docs/screenshots/tg_ws_proxy.png" alt="Telegram WS Proxy" width="460" /> |
+| <img src="docs/screenshots/dashboard.png" alt="Панель управления DPI" width="460" /> | <img src="docs/screenshots/tg_ws_proxy.png" alt="Telegram Proxy Mirrlyengine V6" width="460" /> |
 
 <br/>
 
-| Модуль автодиагностики | Журнал логов winws в реальном времени |
+| Диагностика и 16 проверок системы | Редактор списков доменов и IP |
 | :-: | :-: |
-| <img src="docs/screenshots/diagnostics.png" alt="Модуль диагностики" width="460" /> | <img src="docs/screenshots/logs.png" alt="Логи" width="460" /> |
+| <img src="docs/screenshots/diagnostics.png" alt="Модуль диагностики" width="460" /> | <img src="docs/screenshots/lists.png" alt="Редактор списков" width="460" /> |
 
 <br/>
 
-| Настройки приложения | Справка и центр обновлений |
+| Настройки приложения (Темы, служба, RU / EN) | Светлая тема (Light) |
 | :-: | :-: |
-| <img src="docs/screenshots/settings.png" alt="Настройки" width="460" /> | <img src="docs/screenshots/guide_updates.png" alt="Справка" width="460" /> |
+| <img src="docs/screenshots/settings.png" alt="Настройки" width="460" /> | <img src="docs/screenshots/light_theme.png" alt="Светлая тема" width="460" /> |
 
 <br/>
 
-| Темы оформления: Светлая (Light Glass) | Темы оформления: Тёмная (Mica Backdrop) |
+| Тёмный графит (AMOLED) | Системный трей (ЛКМ и ПКМ) |
 | :-: | :-: |
-| <img src="docs/screenshots/light_theme.png" alt="Светлая тема" width="460" /> | <img src="docs/screenshots/dark_mica.png" alt="Mica Backdrop" width="460" /> |
-
-<br/>
-
-| Виджет трея (ЛКМ) | Меню трея (ПКМ) |
-| :-: | :-: |
-| <img src="docs/screenshots/tray_lmb.png" alt="Трей ЛКМ" width="220" /> | <img src="docs/screenshots/tray_rmb.png" alt="Трей ПКМ" width="220" /> |
+| <img src="docs/screenshots/amoled_theme.png" alt="Тема AMOLED" width="460" /> | <img src="docs/screenshots/tray_lmb.png" alt="Трей ЛКМ" width="220" /> &nbsp; <img src="docs/screenshots/tray_rmb.png" alt="Трей ПКМ" width="220" /> |
 
 </div>
 

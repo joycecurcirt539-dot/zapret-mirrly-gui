@@ -336,7 +336,7 @@ public static class DiagnosticEngine
         {
             using var handler = new HttpClientHandler { UseProxy = false };
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(Math.Max(5, timeoutSec)) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.0.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.0.1");
             var json = await client.GetStringAsync(suiteUrl, ct);
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind == JsonValueKind.Array)
@@ -714,7 +714,7 @@ public static class DiagnosticEngine
 
             var lines = new List<string>
             {
-                "=== ZAPRET TEST REPORT (ZapretMirrlyGUI v2.0.0) ===",
+                "=== ZAPRET TEST REPORT (ZapretMirrlyGUI v2.0.1) ===",
                 $"Zapret     : {ZapretService.GetLocalZapretVersion()}",
                 $"Started    : {startedAt.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)}",
                 $"Test type  : {options.TestType}",

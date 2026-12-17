@@ -199,7 +199,7 @@
                                         <TextBlock Grid.Column="0" Text="Автор: joycecurcirt539-dot" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <HyperlinkButton Grid.Column="1" Content="Telegram" NavigateUri="https://t.me/WhyOKyHb" Padding="0" />
                                     </Grid>
-                                    <TextBlock Text="Zapret Mirrly GUI v2.0.0 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <TextBlock Text="Zapret Mirrly GUI v2.0.1 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -209,7 +209,7 @@
 
             <!-- Compact Footer -->
             <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="14,10">
-                <TextBlock Text="Zapret Mirrly GUI v2.0.0  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
+                <TextBlock Text="Zapret Mirrly GUI v2.0.1  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
             </Border>
         </Grid>
     </ScrollViewer>

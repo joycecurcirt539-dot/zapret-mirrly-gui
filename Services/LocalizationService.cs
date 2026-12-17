@@ -83,13 +83,13 @@ public static class LocalizationService
         ["Тестирование стратегий и системные проверки"] = "Strategy testing and system checks",
         ["Версия актуальна"] = "Up to date",
         ["Приложение актуально"] = "Application is up to date",
-        ["Установлена последняя версия Zapret Mirrly GUI (v2.0.0)."] = "You have the latest version of Zapret Mirrly GUI (v2.0.0).",
+        ["Установлена последняя версия Zapret Mirrly GUI (v2.0.1)."] = "You have the latest version of Zapret Mirrly GUI (v2.0.1).",
         ["Поддержать"] = "Support",
         ["Поддержка разработки и авторы компонентов"] = "Support development and component authors",
         ["Настройки"] = "Settings",
         ["Параметры приложения, фильтров и обновлений"] = "Application, filter, and update settings",
-        ["Что нового в v2.0.0"] = "What is new in v2.0.0",
-        ["Версия 2.0.0"] = "Version 2.0.0",
+        ["Что нового в v2.0.1"] = "What is new in v2.0.1",
+        ["Версия 2.0.1"] = "Version 2.0.1",
 
         // Tray Window
         ["Доступно обновление"] = "Update available",
@@ -314,8 +314,8 @@ public static class LocalizationService
         ["Мобильный MTProto и SOCKS5 прокси для Android на том же ядре mirrlyengine."] = "Mobile MTProto & SOCKS5 proxy for Android powered by the same mirrlyengine core.",
         ["Android-компаньон для Mirrly Desktop: сопряжение по сети и управление сессией."] = "Android companion for Mirrly Desktop: network pairing and session control.",
         ["Автор: joycecurcirt539-dot"] = "Author: joycecurcirt539-dot",
-        ["Zapret Mirrly GUI v2.0.0 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine."] = "Zapret Mirrly GUI v2.0.0 — shell for winws2 (Flowseal v2.0) and mirrlyengine.",
-        ["Zapret Mirrly GUI v2.0.0  •  Flowseal zapret2 + mirrlyengine"] = "Zapret Mirrly GUI v2.0.0  •  Flowseal zapret2 + mirrlyengine",
+        ["Zapret Mirrly GUI v2.0.1 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine."] = "Zapret Mirrly GUI v2.0.1 — shell for winws2 (Flowseal v2.0) and mirrlyengine.",
+        ["Zapret Mirrly GUI v2.0.1  •  Flowseal zapret2 + mirrlyengine"] = "Zapret Mirrly GUI v2.0.1  •  Flowseal zapret2 + mirrlyengine",
 
         // Extra strings referenced by code-behind / XAML fragments
         ["DPI обход Discord и YouTube"] = "Discord & YouTube DPI bypass",

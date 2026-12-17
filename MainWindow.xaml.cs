@@ -555,7 +555,7 @@ public sealed partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(changelog))
         {
             changelog = LocalizationService.T(
-                @"### Zapret Mirrly GUI v2.0.0
+                @"### Zapret Mirrly GUI v2.0.1
 
 • **Ядро zapret2 (Flowseal v2.0.0)**:
   - Переход на winws2.exe и Lua-стратегии, включая пресеты ALT14 и FAKE TLS AUTO ALT4.
@@ -565,10 +565,11 @@ public sealed partial class MainWindow : Window
 • **Telegram Proxy на базе mirrlyengine (Rust)**:
   - Полная замена устаревшего прокси на нативный движок `mirrlyengine.dll` (MTProto + SOCKS5).
   - Auto-Pilot (`Manual` / `Full Auto` / `Emergency Rescue`), встроенный DoH, обход TLS DPI, телеметрия и калибровка.
+  - Исправлено быстрое подключение в Telegram (`tg://`): прямой запуск активного клиента и резервный поиск через реестр, стандартные пути и `https://t.me`.
 
 • **Интерфейс и стабильность**:
-  - Единая система тем (Тёмная, Чёрный графит, Светлая), обновленный виджет трея и компактная компоновка без лишних вкладок.",
-                @"### Zapret Mirrly GUI v2.0.0
+  - Единая система тем (Тёмная, Чёрный графит, Светлая), обновленный виджет трея, выбор языка `RU / EN` и компактная компоновка без лишних вкладок.",
+                @"### Zapret Mirrly GUI v2.0.1
 
 • **zapret2 Core (Flowseal v2.0.0)**:
   - Switched to winws2.exe and Lua desync strategies, including ALT14 and FAKE TLS AUTO ALT4 presets.
@@ -578,6 +579,7 @@ public sealed partial class MainWindow : Window
 • **Telegram Proxy powered by mirrlyengine (Rust)**:
   - Replaced legacy proxy stack with native `mirrlyengine.dll` (MTProto + SOCKS5).
   - Auto-Pilot (`Manual` / `Full Auto` / `Emergency Rescue`), built-in DoH, TLS DPI bypass, telemetry, and calibration.
+  - Fixed one-click Telegram connection (`tg://`): direct handoff to running clients with registry, install-path, and `https://t.me` fallbacks.
 
 • **Interface & Localization**:
   - Unified Dark / Pitch Graphite / Light theme system, redesigned tray widget, and RU / EN localization.");
