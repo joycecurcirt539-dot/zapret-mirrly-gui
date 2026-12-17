@@ -20,7 +20,9 @@ env:
 jobs:
   build-and-release:
     runs-on: windows-2025
-    shell: pwsh
+    defaults:
+      run:
+        shell: pwsh
 
     steps:
       - name: Checkout exact tagged commit
