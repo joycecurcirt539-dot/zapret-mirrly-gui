@@ -69,11 +69,13 @@ public sealed partial class ListsPage : Page
     private void SaveAndFlash()
     {
         ViewModel.SaveCurrentFileCommand.Execute(null);
+        string bannerMsg = LocalizationService.T($"Файл {ViewModel.ActiveFileName} сохранён", $"File {ViewModel.ActiveFileName} saved");
         AnimationHelper.ShowInlineBannerAsync(
             ListsInlineBanner,
             ListsInlineLabel,
-            LocalizationService.T($"Файл {ViewModel.ActiveFileName} сохранён", $"File {ViewModel.ActiveFileName} saved"),
+            bannerMsg,
             isError: false);
+        AccessibilityService.Announce(SaveChangesButton, bannerMsg);
     }
 
     private void FindNextButton_Click(object sender, RoutedEventArgs e)

@@ -669,24 +669,28 @@ public sealed partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(changelog))
         {
             changelog = LocalizationService.T(
-                @"### Zapret Mirrly GUI v2.1.1
+                @"### Zapret Mirrly GUI v2.1.2
 
-Изменения по сравнению с v2.1.0:
-• **Монохромная иконка в трее**:
-  - Добавлен переключатель «Монохромная иконка в трее» в разделе «Настройки -> Приложение -> Оформление и эффекты».
-  - Автоматически переключается между светлым и тёмным контуром под тему панели задач Windows (`WM_SETTINGCHANGE`) и сохраняется при перезапуске Explorer.
-• **Исправление статуса прокси в HUD-оверлее и трее**:
-  - Исправлен разбор JSON-полей телеметрии `mirrlyengine` (`bytes_up`/`bytes_down`, `connections_*`, `balancer_*`, маршруты `routes[*].rankings[*].probe_rtt_ms` и закреплённые домены Auto-Pilot).
-  - Зондирование переведено на активный транспорт `ProbeTransportHealth` и проверку активного edge-домена с честным статусом `OK` вместо ложного `--` при работающем прокси.",
-                @"### Zapret Mirrly GUI v2.1.1
+Изменения по сравнению с v2.1.1:
+• **Безопасность установщика и деинсталлятора (`ZapretMirrlyGUI-Setup.exe`)**:
+  - Заблокирована установка и удаление напрямую в защищённых каталогах Windows, профиле пользователя и папках `Downloads`, `Desktop`, `Documents` (`SHGetKnownFolderPath`), а также в их родительских каталогах и точках повторного анализа (`ReparsePoint`); диалог обзора автоматически добавляет `\Zapret Mirrly GUI`.
+  - Внедрён пофайловый манифест `.zapret-mirrly-install-manifest.txt` и чтение встроенного `payload.zip`: деинсталлятор больше не использует рекурсивное удаление `rmdir /s /q` и удаляет только собственные файлы программы и пустые подкаталоги.
+• **Совместимость с Unigram UWP и Dual-Stack IPv6**:
+  - Обновлена библиотека `mirrlyengine.dll` с поддержкой локального слушателя `[::1]` IPv6.
+  - Добавлен автоматический `LoopbackExempt` (`FirewallAPI.dll`) для пакетов Unigram при установке, запуске TG WS Proxy и через автоисправление в системной диагностике.
+• **Инклюзивная доступность интерфейса**:
+  - Добавлены `AccessibilityService`, имена `AutomationProperties.Name`, живые регионы, навигация по `Tab`/`Escape` с восстановлением фокуса и поддержка отключения системных анимаций (`UISettings.AnimationsEnabled`).",
+                @"### Zapret Mirrly GUI v2.1.2
 
-Changes since v2.1.0:
-• **Monochrome system tray icon**:
-  - Added the ""Monochrome tray icon"" toggle under Settings -> Application -> Appearance & Effects.
-  - Adapts automatically to dark/light Windows taskbar theme (`WM_SETTINGCHANGE`) and survives Explorer restarts.
-• **Fixed proxy status in HUD overlay and tray**:
-  - Fixed `mirrlyengine` telemetry JSON field mapping (`bytes_up`/`bytes_down`, `connections_*`, `balancer_*`, `routes[*].rankings[*].probe_rtt_ms`, and Auto-Pilot pinned domains).
-  - Switched latency probing to `ProbeTransportHealth` and active edge checks with an `OK` status fallback instead of `--` while the proxy is running.");
+Changes since v2.1.1:
+• **Installer and uninstaller path safety (`ZapretMirrlyGUI-Setup.exe`)**:
+  - Blocked direct install/uninstall inside Windows system directories, user profile roots, and known folders (`Downloads`, `Desktop`, `Documents` via `SHGetKnownFolderPath`), their ancestor folders, and reparse points; Browse automatically appends `\Zapret Mirrly GUI`.
+  - Added `.zapret-mirrly-install-manifest.txt` and embedded `payload.zip` ownership checks: uninstall no longer runs `rmdir /s /q` and deletes only owned files and empty subdirectories.
+• **Unigram UWP compatibility and Dual-Stack IPv6**:
+  - Updated `mirrlyengine.dll` with Dual-Stack `[::1]` IPv6 listener support.
+  - Added automatic `LoopbackExempt` (`FirewallAPI.dll`) provisioning for Unigram packages during setup, TG WS Proxy startup, and diagnostics auto-fix.
+• **Inclusive accessibility improvements**:
+  - Added `AccessibilityService`, `AutomationProperties.Name` labels, live regions, `Tab`/`Escape` keyboard focus management, and reduced-motion support (`UISettings.AnimationsEnabled`).");
         }
 
         ShowVersionModal(
@@ -734,12 +738,46 @@ Changes since v2.1.0:
         }
 
         UpdateNotificationOverlay.Visibility = Visibility.Visible;
-        ShowUpdateOverlayStoryboard.Begin();
+        if (AccessibilityService.AreAnimationsEnabled())
+        {
+            ShowUpdateOverlayStoryboard.Begin();
+        }
+        else
+        {
+            UpdateNotificationOverlay.Opacity = 1.0;
+            UpdateCardScale.ScaleX = 1.0;
+            UpdateCardScale.ScaleY = 1.0;
+            UpdateCardTranslate.Y = 0;
+        }
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            Control? focusTarget = (InstallUpdateButton != null && InstallUpdateButton.Visibility == Visibility.Visible)
+                ? InstallUpdateButton
+                : CloseUpdateOverlayButton;
+            focusTarget?.Focus(FocusState.Programmatic);
+        });
+    }
+
+    private void UpdateNotificationOverlay_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape && UpdateNotificationOverlay.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            HideUpdateModal();
+        }
     }
 
     private void HideUpdateModal()
     {
-        HideUpdateOverlayStoryboard.Begin();
+        if (AccessibilityService.AreAnimationsEnabled())
+        {
+            HideUpdateOverlayStoryboard.Begin();
+        }
+        else
+        {
+            UpdateNotificationOverlay.Opacity = 0.0;
+            UpdateNotificationOverlay.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void DownloadUpdate_Click(object sender, RoutedEventArgs e)

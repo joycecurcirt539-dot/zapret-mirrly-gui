@@ -477,7 +477,7 @@ public static class ZapretService
         {
             Timeout = timeout
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.1.1");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.1.2");
         return client;
     }
 

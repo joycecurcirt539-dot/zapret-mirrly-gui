@@ -69,6 +69,29 @@ internal static class SystemChecks
     [DllImport("wintrust.dll", ExactSpelling = true, SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern int WinVerifyTrust(IntPtr hwnd, [MarshalAs(UnmanagedType.LPStruct)] Guid pgActionID, IntPtr pWVTData);
 
+    [DllImport("shell32.dll")]
+    private static extern int SHGetKnownFolderPath(
+        [MarshalAs(UnmanagedType.LPStruct)] Guid rfid,
+        uint dwFlags,
+        IntPtr hToken,
+        out IntPtr ppszPath);
+
+    private static readonly Guid[] ProtectedKnownFolderIds =
+    {
+        new("374DE290-123F-4565-9164-39C4925E467B"), // Downloads
+        new("3D644C9B-1FB8-4F30-9B45-F670235F79C0"), // PublicDownloads
+        new("B4BFCC3A-DB2C-424C-B029-7FE99A87C641"), // Desktop
+        new("C4AA340D-F20F-4863-AFEF-F87EF2E6BA25"), // PublicDesktop
+        new("FDD39AD0-238F-46AF-ADB4-6C85480369C7"), // Documents
+        new("ED4824AF-DCE4-45A8-81E2-FC7965083634"), // PublicDocuments
+        new("33E28130-4E1E-4676-835A-98395C3BC3BB"), // Pictures
+        new("18989B1D-99B5-455B-841C-AB7C74E4DDFC"), // Videos
+        new("4BD8D571-6D19-48D3-BE97-422220080E43"), // Music
+        new("5E6C858F-0E22-4760-9AFE-EA3317B67173"), // Profile
+        new("DFDF76A2-C82A-4D63-906A-5644AC457385"), // Public
+        new("A52BBA46-E9E1-435F-B3D9-28DAA648C0F6"), // OneDrive
+    };
+
     public sealed class PreflightReport
     {
         public bool Is64BitOs { get; }
@@ -159,6 +182,103 @@ internal static class SystemChecks
         }
     }
 
+    public static string NormalizeDirectoryPath(string rawPath)
+    {
+        string full = Path.GetFullPath(rawPath.Trim());
+        string root = Path.GetPathRoot(full) ?? "";
+        if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+            return full;
+        return full.TrimEnd('\\', '/');
+    }
+
+    public static bool IsReparsePoint(string path)
+    {
+        try
+        {
+            if (!File.Exists(path) && !Directory.Exists(path))
+                return false;
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    private static string? TryGetKnownFolderPath(Guid folderId)
+    {
+        IntPtr pszPath = IntPtr.Zero;
+        try
+        {
+            if (SHGetKnownFolderPath(folderId, 0, IntPtr.Zero, out pszPath) == 0 && pszPath != IntPtr.Zero)
+                return Marshal.PtrToStringUni(pszPath);
+        }
+        catch { }
+        finally
+        {
+            if (pszPath != IntPtr.Zero)
+                Marshal.FreeCoTaskMem(pszPath);
+        }
+        return null;
+    }
+
+    private static System.Collections.Generic.HashSet<string> GetProtectedExactAndAncestorDirectories()
+    {
+        var list = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void AddIfValid(string? candidate)
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) return;
+            try
+            {
+                string norm = NormalizeDirectoryPath(candidate!);
+                list.Add(norm);
+            }
+            catch { }
+        }
+
+        foreach (Guid id in ProtectedKnownFolderIds)
+            AddIfValid(TryGetKnownFolderPath(id));
+
+        foreach (var sf in new[]
+        {
+            Environment.SpecialFolder.Windows,
+            Environment.SpecialFolder.System,
+            Environment.SpecialFolder.ProgramFiles,
+            Environment.SpecialFolder.ProgramFilesX86,
+            Environment.SpecialFolder.CommonProgramFiles,
+            Environment.SpecialFolder.CommonProgramFilesX86,
+            Environment.SpecialFolder.CommonApplicationData,
+            Environment.SpecialFolder.ApplicationData,
+            Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolder.UserProfile,
+            Environment.SpecialFolder.DesktopDirectory,
+            Environment.SpecialFolder.CommonDesktopDirectory,
+            Environment.SpecialFolder.MyDocuments,
+            Environment.SpecialFolder.CommonDocuments,
+            Environment.SpecialFolder.MyPictures,
+            Environment.SpecialFolder.MyVideos,
+            Environment.SpecialFolder.MyMusic
+        })
+        {
+            AddIfValid(Environment.GetFolderPath(sf));
+        }
+
+        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrWhiteSpace(userProfile))
+        {
+            AddIfValid(Path.Combine(userProfile, "Downloads"));
+            AddIfValid(Path.Combine(userProfile, "Desktop"));
+            AddIfValid(Path.Combine(userProfile, "Documents"));
+            AddIfValid(Path.Combine(userProfile, "OneDrive"));
+        }
+
+        foreach (string envVar in new[] { "OneDrive", "OneDriveCommercial", "OneDriveConsumer", "PUBLIC" })
+            AddIfValid(Environment.GetEnvironmentVariable(envVar));
+
+        AddIfValid(Path.GetTempPath());
+        return list;
+    }
+
     public static (bool IsValid, string? ErrorMessage, string? WarningMessage) ValidateInstallPath(string rawPath, bool ru)
     {
         if (string.IsNullOrWhiteSpace(rawPath))
@@ -166,10 +286,16 @@ internal static class SystemChecks
             return (false, ru ? "Укажите каталог установки." : "Please specify an installation folder.", null);
         }
 
+        string trimmed = rawPath.Trim();
+        if (!Path.IsPathRooted(trimmed) || trimmed.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return (false, ru ? "Укажите локальный абсолютный путь на диске." : "Please specify a local absolute drive path.", null);
+        }
+
         string full;
         try
         {
-            full = Path.GetFullPath(rawPath.Trim()).TrimEnd('\\', '/');
+            full = NormalizeDirectoryPath(trimmed);
         }
         catch (Exception ex)
         {
@@ -177,30 +303,51 @@ internal static class SystemChecks
         }
 
         string root = (Path.GetPathRoot(full) ?? "").TrimEnd('\\', '/');
-        if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+        string fullNoSlash = full.TrimEnd('\\', '/');
+        if (string.IsNullOrEmpty(root) || string.Equals(fullNoSlash, root, StringComparison.OrdinalIgnoreCase))
         {
             return (false, ru ? "Нельзя устанавливать в корень диска. Выберите подпапку." : "Cannot install directly to drive root. Choose a subfolder.", null);
         }
 
         string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\', '/');
-        string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles).TrimEnd('\\', '/');
-        string progFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86).TrimEnd('\\', '/');
-        if (full.Equals(winDir, StringComparison.OrdinalIgnoreCase) ||
-            full.StartsWith(winDir + "\\", StringComparison.OrdinalIgnoreCase) ||
-            full.Equals(progFiles, StringComparison.OrdinalIgnoreCase) ||
-            full.Equals(progFilesX86, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrEmpty(winDir) &&
+            (fullNoSlash.Equals(winDir, StringComparison.OrdinalIgnoreCase) ||
+             fullNoSlash.StartsWith(winDir + "\\", StringComparison.OrdinalIgnoreCase)))
         {
-            return (false, ru ? "Нельзя устанавливать в системную папку напрямую." : "Cannot install directly into a system folder.", null);
+            return (false, ru ? "Нельзя устанавливать в системную папку Windows." : "Cannot install inside the Windows folder.", null);
+        }
+
+        foreach (string protectedDir in GetProtectedExactAndAncestorDirectories())
+        {
+            string prot = protectedDir.TrimEnd('\\', '/');
+            if (string.IsNullOrEmpty(prot)) continue;
+
+            if (fullNoSlash.Equals(prot, StringComparison.OrdinalIgnoreCase) ||
+                prot.StartsWith(fullNoSlash + "\\", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false,
+                    ru ? "Нельзя использовать системную или пользовательскую папку (Загрузки, Рабочий стол, Документы, Профиль и т.п.) напрямую — выберите отдельную подпапку."
+                       : "Cannot use a system or user folder (Downloads, Desktop, Documents, Profile, etc.) directly — choose a dedicated subfolder.",
+                    null);
+            }
+        }
+
+        if (IsReparsePoint(fullNoSlash))
+        {
+            return (false,
+                ru ? "Выбранный каталог является символической ссылкой или точкой соединения."
+                   : "The selected directory is a symbolic link or junction point.",
+                null);
         }
 
         string? warn = null;
-        if (HasCyrillic(full))
+        if (HasCyrillic(fullNoSlash))
         {
             warn = ru
                 ? "Путь содержит кириллицу — winws2/WinDivert могут работать нестабильно."
                 : "Path contains Cyrillic characters — winws2/WinDivert may fail.";
         }
-        else if (full.IndexOf("OneDrive", StringComparison.OrdinalIgnoreCase) >= 0)
+        else if (fullNoSlash.IndexOf("OneDrive", StringComparison.OrdinalIgnoreCase) >= 0)
         {
             warn = ru
                 ? "Не рекомендуется устанавливать внутрь папки OneDrive."
@@ -242,7 +389,7 @@ internal static class SystemChecks
             {
                 Timeout = TimeSpan.FromMinutes(3)
             };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI-Setup/2.1.1");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI-Setup/2.1.2");
 
             using (var resp = await http.GetAsync(OfficialVcRedistX64Url, HttpCompletionOption.ResponseHeadersRead, ct))
             {
@@ -367,5 +514,26 @@ internal static class SystemChecks
             detail = ex.Message;
             return false;
         }
+    }
+
+    public static (bool Ok, string Detail) EnsureUnigramLoopbackExempt(bool ru)
+    {
+        var res = ZapretMirrlyGUI.Services.UnigramLoopbackCore.EnsureExempt();
+        return res.Outcome switch
+        {
+            ZapretMirrlyGUI.Services.UnigramEnsureOutcome.NoUnigram => (true, ru
+                ? "Unigram UWP не найден — дополнительное правило localhost не требуется."
+                : "Unigram UWP not detected — no localhost loopback exemption needed."),
+            ZapretMirrlyGUI.Services.UnigramEnsureOutcome.AlreadyExempt => (true, ru
+                ? $"Доступ Unigram UWP к localhost уже разрешён ({res.PackageCount})."
+                : $"Unigram UWP localhost loopback already enabled ({res.PackageCount})."),
+            ZapretMirrlyGUI.Services.UnigramEnsureOutcome.Granted => (true, ru
+                ? $"Выдано исключение Windows AppContainer Loopback для Unigram ({res.PackageCount})."
+                : $"Granted Windows AppContainer LoopbackExempt for Unigram ({res.PackageCount})."),
+            ZapretMirrlyGUI.Services.UnigramEnsureOutcome.InspectError => (false, res.ErrorMessage ?? "Loopback inspect failed"),
+            _ => (false, ru
+                ? $"Не удалось автоматически выдать LoopbackExempt для Unigram (Win32={res.Win32Error})."
+                : $"Failed to apply LoopbackExempt for Unigram automatically (Win32={res.Win32Error}).")
+        };
     }
 }

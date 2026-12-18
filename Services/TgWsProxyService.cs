@@ -307,6 +307,12 @@ public static class TgWsProxyService
             s.TgWsProxyEnabled = true;
             SettingsManager.Save();
 
+            if (UnigramLoopbackService.Inspect().NeedsExemption)
+            {
+                UnigramLoopbackService.EnsureLoopbackExempt(out var uwpMsg);
+                Log($"[UWP] {uwpMsg}");
+            }
+
             Log($"[PROXY] mirrlyengine ({mode}) запущен и слушает {host}:{boundPort}.");
             OnStatusChanged?.Invoke(true);
         }

@@ -78,17 +78,19 @@
                                 BorderThickness="1"
                                 Background="{x:Bind ViewModel.StatusBadgeBg, Mode=OneWay}"
                                 BorderBrush="{x:Bind ViewModel.StatusBadgeBorder, Mode=OneWay}"
-                                VerticalAlignment="Center">
+                                VerticalAlignment="Center"
+                                AutomationProperties.AccessibilityView="Raw">
                             <FontIcon Glyph="{x:Bind ViewModel.StatusIndicatorIconGlyph, Mode=OneWay}"
                                       Foreground="{x:Bind ViewModel.StatusIconFg, Mode=OneWay}"
                                       FontSize="17"
                                       HorizontalAlignment="Center"
-                                      VerticalAlignment="Center" />
+                                      VerticalAlignment="Center"
+                                      AutomationProperties.AccessibilityView="Raw" />
                         </Border>
 
                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="ДВИЖОК MIRRLYENGINE" Style="{StaticResource SectionEyebrowStyle}" />
-                            <TextBlock Text="{x:Bind ViewModel.StatusTitle, Mode=OneWay}" Style="{StaticResource MirrlyTextLargeStyle}" />
+                            <TextBlock x:Name="StatusTitleText" Text="{x:Bind ViewModel.StatusTitle, Mode=OneWay}" Style="{StaticResource MirrlyTextLargeStyle}" AutomationProperties.LiveSetting="Polite" />
                             <TextBlock Text="{x:Bind ViewModel.ServiceNote, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" />
                         </StackPanel>
 
@@ -173,8 +175,9 @@
                                 Height="38"
                                 Width="38"
                                 Padding="0"
+                                AutomationProperties.Name="Копировать ссылку tg://"
                                 ToolTipService.ToolTip="Копировать ссылку tg://">
-                            <FontIcon x:Name="CopyLinkIcon" Glyph="&#xE71B;" FontSize="13" />
+                            <FontIcon x:Name="CopyLinkIcon" Glyph="&#xE71B;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
                         </Button>
                     </Grid>
                 </StackPanel>
@@ -189,15 +192,15 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE9F5;" FontSize="12" Foreground="{ThemeResource BrandAccentBrush}" />
+                            <FontIcon Glyph="&#xE9F5;" FontSize="12" Foreground="{ThemeResource BrandAccentBrush}" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock Text="ЖУРНАЛ MIRRLYENGINE" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                            <Button x:Name="CopyLogButton" Click="CopyLogButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Копировать журнал">
-                                <FontIcon x:Name="CopyLogIcon" Glyph="&#xE8C8;" FontSize="12.5" />
+                            <Button x:Name="CopyLogButton" Click="CopyLogButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" AutomationProperties.Name="Копировать журнал" ToolTipService.ToolTip="Копировать журнал">
+                                <FontIcon x:Name="CopyLogIcon" Glyph="&#xE8C8;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                             </Button>
-                            <Button Command="{x:Bind ViewModel.ClearLogCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Очистить журнал">
-                                <FontIcon Glyph="&#xE74D;" FontSize="12.5" />
+                            <Button Command="{x:Bind ViewModel.ClearLogCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" AutomationProperties.Name="Очистить журнал" ToolTipService.ToolTip="Очистить журнал">
+                                <FontIcon Glyph="&#xE74D;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -224,29 +227,29 @@
                             <TextBlock Text="ОСНОВНЫЕ ПАРАМЕТРЫ" Style="{StaticResource SectionEyebrowStyle}" />
 
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="Автозапуск с приложением" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.AutoStartWithApp, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="AutoStartWithAppLabel" Text="Автозапуск с приложением" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind AutoStartWithAppLabel}" IsOn="{x:Bind ViewModel.AutoStartWithApp, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
 
                             <Border Style="{StaticResource HairlineDividerStyle}" />
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                                 <StackPanel Grid.Column="0" Spacing="4">
-                                    <TextBlock Text="Протокол" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    <ComboBox x:Name="ProxyProtocolComboBox" SelectedIndex="{x:Bind ViewModel.ProxyModeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                                    <TextBlock x:Name="ProtocolLabel" Text="Протокол" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <ComboBox x:Name="ProxyProtocolComboBox" AutomationProperties.LabeledBy="{x:Bind ProtocolLabel}" SelectedIndex="{x:Bind ViewModel.ProxyModeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                         <ComboBoxItem Content="MTProto" />
                                         <ComboBoxItem Content="SOCKS5" />
                                     </ComboBox>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Text="Локальный порт" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    <TextBox Text="{x:Bind ViewModel.ProxyPortText, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="1443" />
+                                    <TextBlock x:Name="LocalPortLabel" Text="Локальный порт" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <TextBox AutomationProperties.LabeledBy="{x:Bind LocalPortLabel}" Text="{x:Bind ViewModel.ProxyPortText, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="1443" />
                                 </StackPanel>
                             </Grid>
 
                             <StackPanel Spacing="4">
-                                <TextBlock Text="Auto-Pilot (владение DPI-настройками)" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                <ComboBox SelectedIndex="{x:Bind ViewModel.AutoPilotModeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                                <TextBlock x:Name="AutoPilotLabel" Text="Auto-Pilot (владение DPI-настройками)" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                <ComboBox AutomationProperties.LabeledBy="{x:Bind AutoPilotLabel}" SelectedIndex="{x:Bind ViewModel.AutoPilotModeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                     <ComboBoxItem Content="Manual (ручное управление)" />
                                     <ComboBoxItem Content="Full Auto (авто-подбор)" />
                                     <ComboBoxItem Content="Emergency Rescue (аварийный)" />
@@ -255,10 +258,10 @@
 
                             <!-- MTProto Secret -->
                             <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.MtprotoConfigVisibility, Mode=OneWay}">
-                                <TextBlock Text="Секрет MTProto (32 hex / dd / ee)" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                <TextBlock x:Name="MtSecretLabel" Text="Секрет MTProto (32 hex / dd / ee)" Style="{StaticResource MirrlyTextSmallStyle}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBox Grid.Column="0" Text="{x:Bind ViewModel.ProxySecretText, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" FontFamily="Consolas" PlaceholderText="32-значный hex" />
-                                    <Button Grid.Column="1" Command="{x:Bind ViewModel.RegenerateSecretCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32">
+                                    <TextBox Grid.Column="0" AutomationProperties.LabeledBy="{x:Bind MtSecretLabel}" Text="{x:Bind ViewModel.ProxySecretText, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" FontFamily="Consolas" PlaceholderText="32-значный hex" />
+                                    <Button Grid.Column="1" Command="{x:Bind ViewModel.RegenerateSecretCommand}" AutomationProperties.Name="Новый" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32">
                                         <TextBlock Text="Новый" FontSize="11.5" />
                                     </Button>
                                 </Grid>
@@ -267,19 +270,19 @@
                             <!-- SOCKS5 Uplink & Auth -->
                             <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.Socks5ConfigVisibility, Mode=OneWay}">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="SOCKS5 Uplink" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    <ComboBox SelectedIndex="{x:Bind ViewModel.Socks5UplinkIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                                    <TextBlock x:Name="Socks5UplinkLabel" Text="SOCKS5 Uplink" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <ComboBox AutomationProperties.LabeledBy="{x:Bind Socks5UplinkLabel}" SelectedIndex="{x:Bind ViewModel.Socks5UplinkIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                         <ComboBoxItem Content="Cloudflare Worker" />
                                         <ComboBoxItem Content="Flowseal Anycast CDN (Рекомендуется)" />
                                     </ComboBox>
                                 </StackPanel>
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Grid.Column="0" Text="Optimistic Zero-RTT SOCKS5" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.Socks5Optimistic, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
+                                    <TextBlock Grid.Column="0" x:Name="OptimisticLabel" Text="Optimistic Zero-RTT SOCKS5" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind OptimisticLabel}" IsOn="{x:Bind ViewModel.Socks5Optimistic, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
                                 </Grid>
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                    <TextBox Grid.Column="0" Text="{x:Bind ViewModel.Socks5Username, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="Логин (опц.)" />
-                                    <PasswordBox Grid.Column="1" Password="{x:Bind ViewModel.Socks5Password, Mode=TwoWay}" PlaceholderText="Пароль (опц.)" CornerRadius="6" MinHeight="32" />
+                                    <TextBox Grid.Column="0" AutomationProperties.Name="Логин SOCKS5" Text="{x:Bind ViewModel.Socks5Username, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="Логин (опц.)" />
+                                    <PasswordBox Grid.Column="1" AutomationProperties.Name="Пароль SOCKS5" Password="{x:Bind ViewModel.Socks5Password, Mode=TwoWay}" PlaceholderText="Пароль (опц.)" CornerRadius="6" MinHeight="32" />
                                 </Grid>
                             </StackPanel>
                         </StackPanel>
@@ -296,8 +299,8 @@
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                                 <StackPanel Grid.Column="0" Spacing="4">
-                                    <TextBlock Text="Встроенный DoH" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    <ComboBox SelectedIndex="{x:Bind ViewModel.DohModeIndex, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" HorizontalAlignment="Stretch">
+                                    <TextBlock x:Name="DohModeLabel" Text="Встроенный DoH" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <ComboBox AutomationProperties.LabeledBy="{x:Bind DohModeLabel}" SelectedIndex="{x:Bind ViewModel.DohModeIndex, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" HorizontalAlignment="Stretch">
                                         <ComboBoxItem Content="Auto (System + DoH)" />
                                         <ComboBoxItem Content="System DNS only" />
                                         <ComboBoxItem Content="Yandex DoH" />
@@ -308,8 +311,8 @@
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Text="Профиль буферов" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    <ComboBox SelectedIndex="{x:Bind ViewModel.SpeedPresetIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                                    <TextBlock x:Name="SpeedPresetLabel" Text="Профиль буферов" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <ComboBox AutomationProperties.LabeledBy="{x:Bind SpeedPresetLabel}" SelectedIndex="{x:Bind ViewModel.SpeedPresetIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                         <ComboBoxItem Content="ECO (128 КБ)" />
                                         <ComboBoxItem Content="BALANCED (256 КБ)" />
                                         <ComboBoxItem Content="TURBO (512 КБ)" />
@@ -321,15 +324,16 @@
                             <Border Style="{StaticResource HairlineDividerStyle}" />
 
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="Cloudflare / Edge маршрутизация" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.CfProxyEnabled, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="CfRoutingLabel" Text="Cloudflare / Edge маршрутизация" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind CfRoutingLabel}" IsOn="{x:Bind ViewModel.CfProxyEnabled, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
-                            <TextBox Text="{x:Bind ViewModel.CfWorkerDomainText, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="Домен Cloudflare Worker (опционально)" />
+                            <TextBox AutomationProperties.Name="Домен Cloudflare Worker" Text="{x:Bind ViewModel.CfWorkerDomainText, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="Домен Cloudflare Worker (опционально)" />
                         </StackPanel>
                     </Border>
 
                     <!-- Stage 2 Disclosure: Collapsed DPI & Advanced Engine Tuning -->
                     <Expander x:Name="AdvancedDpiExpander"
+                              AutomationProperties.Name="Точная настройка DPI и сети"
                               HorizontalAlignment="Stretch"
                               HorizontalContentAlignment="Stretch"
                               Background="{ThemeResource CardBackgroundBrush}"
@@ -345,17 +349,17 @@
 
                         <StackPanel Spacing="9" Padding="2,6,2,4">
                             <Grid ColumnDefinitions="*,140" ColumnSpacing="10">
-                                <TextBlock Grid.Column="0" Text="Хост прослушивания" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center"
+                                <TextBlock Grid.Column="0" x:Name="ListenHostLabel" Text="Хост прослушивания" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center"
                                            ToolTipService.ToolTip="127.0.0.1 — только локальный ПК; 0.0.0.0 — вся локальная сеть." />
-                                <TextBox Grid.Column="1" Text="{x:Bind ViewModel.ListenHostText, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" FontFamily="Consolas" PlaceholderText="127.0.0.1" />
+                                <TextBox Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind ListenHostLabel}" Text="{x:Bind ViewModel.ListenHostText, Mode=TwoWay}" Style="{StaticResource MirrlyTextBoxStyle}" FontFamily="Consolas" PlaceholderText="127.0.0.1" />
                             </Grid>
 
                             <Border Style="{StaticResource HairlineDividerStyle}" />
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                                 <StackPanel Grid.Column="0" Spacing="4">
-                                    <TextBlock Text="TLS Fingerprint" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    <ComboBox SelectedIndex="{x:Bind ViewModel.TlsFingerprintIndex, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" HorizontalAlignment="Stretch">
+                                    <TextBlock x:Name="TlsFpLabel" Text="TLS Fingerprint" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <ComboBox AutomationProperties.LabeledBy="{x:Bind TlsFpLabel}" SelectedIndex="{x:Bind ViewModel.TlsFingerprintIndex, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" HorizontalAlignment="Stretch">
                                         <ComboBoxItem Content="Chrome" />
                                         <ComboBoxItem Content="Firefox" />
                                         <ComboBoxItem Content="Safari" />
@@ -365,8 +369,8 @@
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Text="Режим Split" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    <ComboBox SelectedIndex="{x:Bind ViewModel.TlsSplitModeIndex, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" HorizontalAlignment="Stretch">
+                                    <TextBlock x:Name="TlsSplitLabel" Text="Режим Split" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <ComboBox AutomationProperties.LabeledBy="{x:Bind TlsSplitLabel}" SelectedIndex="{x:Bind ViewModel.TlsSplitModeIndex, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" HorizontalAlignment="Stretch">
                                         <ComboBoxItem Content="sni_mid" />
                                         <ComboBoxItem Content="byte_2" />
                                         <ComboBoxItem Content="byte_5" />
@@ -378,38 +382,38 @@
                             <Border Style="{StaticResource HairlineDividerStyle}" />
 
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="TLS поверх туннеля" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.TlsEnabled, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="TlsEnabledLabel" Text="TLS поверх туннеля" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind TlsEnabledLabel}" IsOn="{x:Bind ViewModel.TlsEnabled, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Border Style="{StaticResource HairlineDividerStyle}" />
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="ClientHello SNI Split" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.TlsClientHelloSplit, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="ChSplitLabel" Text="ClientHello SNI Split" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind ChSplitLabel}" IsOn="{x:Bind ViewModel.TlsClientHelloSplit, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Border Style="{StaticResource HairlineDividerStyle}" />
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="TLS Record Padding" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.TlsRecordPadding, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="TlsPaddingLabel" Text="TLS Record Padding" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind TlsPaddingLabel}" IsOn="{x:Bind ViewModel.TlsRecordPadding, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Border Style="{StaticResource HairlineDividerStyle}" />
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="HTTP:80 Fallback при сбое TLS" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.WsHttpFallback, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="WsHttpLabel" Text="HTTP:80 Fallback при сбое TLS" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind WsHttpLabel}" IsOn="{x:Bind ViewModel.WsHttpFallback, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Border Style="{StaticResource HairlineDividerStyle}" />
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="Media CDN Stripe + Per-DC" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.MediaCdnStripe, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="MediaStripeLabel" Text="Media CDN Stripe + Per-DC" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind MediaStripeLabel}" IsOn="{x:Bind ViewModel.MediaCdnStripe, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Border Style="{StaticResource HairlineDividerStyle}" />
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="Flowseal Per-DC" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.FlowsealPerDc, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="FlowsealPerDcLabel" Text="Flowseal Per-DC" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind FlowsealPerDcLabel}" IsOn="{x:Bind ViewModel.FlowsealPerDc, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.IsManualDpiControlsEnabled, Mode=OneWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Border Style="{StaticResource HairlineDividerStyle}" />
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="TCP NoDelay" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.TcpNoDelay, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
+                                <TextBlock Grid.Column="0" x:Name="TcpNoDelayLabel" Text="TCP NoDelay" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ToggleSwitch Grid.Column="1" AutomationProperties.LabeledBy="{x:Bind TcpNoDelayLabel}" IsOn="{x:Bind ViewModel.TcpNoDelay, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                         </StackPanel>
                     </Expander>

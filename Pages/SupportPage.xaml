@@ -40,7 +40,7 @@
                         </StackPanel>
 
                         <Border Width="220" Height="220" Background="#FCFAF7" BorderBrush="{ThemeResource BrandAlphaBorder}" BorderThickness="1" CornerRadius="12" Padding="8" HorizontalAlignment="Center">
-                            <Image x:Name="QrCodeImage" Width="204" Height="204" Stretch="Uniform" />
+                            <Image x:Name="QrCodeImage" Width="204" Height="204" Stretch="Uniform" AutomationProperties.Name="QR-код CloudTips для поддержки разработки" />
                         </Border>
 
                         <TextBlock Text="Отсканируйте QR-код камерой или откройте страницу оплаты."
@@ -69,8 +69,9 @@
                                     Width="38"
                                     Height="38"
                                     Padding="0"
+                                    AutomationProperties.Name="Скопировать ссылку CloudTips"
                                     ToolTipService.ToolTip="Скопировать ссылку CloudTips">
-                                <FontIcon x:Name="CopyDonateIcon" Glyph="&#xE8C8;" FontSize="13" />
+                                <FontIcon x:Name="CopyDonateIcon" Glyph="&#xE8C8;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
                             </Button>
                         </Grid>
 
@@ -223,7 +224,7 @@
                                             <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
                                         </StackPanel>
                                     </Grid>
-                                    <TextBlock Text="Zapret Mirrly GUI v2.1.1 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <TextBlock Text="Zapret Mirrly GUI v2.1.2 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -233,7 +234,7 @@
 
             <!-- Compact Footer -->
             <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="14,10">
-                <TextBlock Text="Zapret Mirrly GUI v2.1.1  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
+                <TextBlock Text="Zapret Mirrly GUI v2.1.2  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
             </Border>
         </Grid>
     </ScrollViewer>

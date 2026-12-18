@@ -36,8 +36,11 @@ public partial class App : Application
         var progress = new Progress<(string Status, double Progress)>(_ => { });
         if (isUninstall)
         {
-            string dir = InstallEngine.TryGetExistingInstallDirectory() ?? InstallEngine.GetDefaultInstallDirectory();
-            await InstallEngine.UninstallAsync(dir, removeUserData: false, ru: true, progress);
+            string? dir = InstallEngine.TryGetExistingInstallDirectory();
+            if (!string.IsNullOrWhiteSpace(dir))
+            {
+                await InstallEngine.UninstallAsync(dir!, removeUserData: false, ru: true, progress);
+            }
         }
         else
         {

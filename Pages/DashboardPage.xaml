@@ -134,11 +134,11 @@
                                       ToolTipService.ToolTip="События запуска winws2.exe, загрузки списков и службы Windows." VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                            <Button x:Name="CopyLogButton" Click="CopyLogButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Копировать журнал">
-                                <FontIcon x:Name="CopyLogIcon" Glyph="&#xE8C8;" FontSize="12.5" />
+                            <Button x:Name="CopyLogButton" Click="CopyLogButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Копировать журнал" AutomationProperties.Name="Копировать журнал">
+                                <FontIcon x:Name="CopyLogIcon" Glyph="&#xE8C8;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                             </Button>
-                            <Button x:Name="ClearLogButton" Command="{x:Bind ViewModel.ClearLogCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Очистить журнал">
-                                <FontIcon Glyph="&#xE74D;" FontSize="12.5" />
+                            <Button x:Name="ClearLogButton" Command="{x:Bind ViewModel.ClearLogCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Очистить журнал" AutomationProperties.Name="Очистить журнал">
+                                <FontIcon Glyph="&#xE74D;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -169,7 +169,7 @@
 
                     <StackPanel Spacing="6">
                         <TextBlock Text="Активный пресет" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                        <ComboBox x:Name="PresetComboBox" ItemsSource="{x:Bind ViewModel.Presets, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.SelectedPreset, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                        <ComboBox x:Name="PresetComboBox" ItemsSource="{x:Bind ViewModel.Presets, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.SelectedPreset, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="Список стратегий (пресет)" />
                     </StackPanel>
 
                     <!-- Inline Restart Banner when preset changes during active bypass -->
@@ -205,8 +205,8 @@
                                 <FontIcon Glyph="&#xE946;" FontSize="11" Foreground="{ThemeResource TextMutedBrush}"
                                           ToolTipService.ToolTip="Итоговые параметры командной строки, с которыми запускается winws2.exe." VerticalAlignment="Center" />
                             </StackPanel>
-                            <Button Grid.Column="1" x:Name="CopyArgsButton" Click="CopyArgsButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Копировать аргументы">
-                                <FontIcon x:Name="CopyArgsIcon" Glyph="&#xE8C8;" FontSize="12.5" />
+                            <Button Grid.Column="1" x:Name="CopyArgsButton" Click="CopyArgsButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Padding="0" Height="28" Width="28" MinHeight="28" ToolTipService.ToolTip="Копировать аргументы" AutomationProperties.Name="Копировать аргументы">
+                                <FontIcon x:Name="CopyArgsIcon" Glyph="&#xE8C8;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                             </Button>
                         </Grid>
                     </Border>

@@ -17,17 +17,17 @@
                 BorderThickness="0"
                 Background="{ThemeResource TrayWindowBackground}"
                 IsTabStop="False">
-            <Grid x:Name="TrayContentRoot" IsTabStop="False">
+            <Grid x:Name="TrayContentRoot" KeyDown="TrayContentRoot_KeyDown">
                 <!-- 1. Quick Widget Panel (Left-Click) -->
                 <StackPanel x:Name="VpnPanel" Padding="14" Spacing="10" IsTabStop="False">
                     <!-- Header -->
                     <Grid ColumnDefinitions="*,Auto" IsTabStop="False">
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <Ellipse x:Name="TrayHeaderDot" Width="6" Height="6" Fill="{ThemeResource StatusNeutralBrush}" VerticalAlignment="Center" />
+                            <Ellipse x:Name="TrayHeaderDot" Width="6" Height="6" Fill="{ThemeResource StatusNeutralBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock Text="Zapret Mirrly" FontWeight="SemiBold" FontSize="12" Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                         <Border Grid.Column="1" Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                            <TextBlock x:Name="TrayVersionText" Text="v2.1.1" FontSize="10" Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="TrayVersionText" Text="v2.1.2" FontSize="10" Foreground="{ThemeResource TextSecondaryBrush}" />
                         </Border>
                     </Grid>
 
@@ -42,14 +42,12 @@
                             BorderBrush="{ThemeResource StatusWarningBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="6"
-                            Padding="8,5"
-                            UseSystemFocusVisuals="False"
-                            IsTabStop="False">
+                            Padding="8,5">
                         <TextBlock x:Name="UpdateBadgeText" Text="Доступно обновление" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource StatusWarningBrush}" />
                     </Button>
 
                     <!-- Two Interactive Status Tiles -->
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsTabStop="False">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <!-- DPI Bypass Tile -->
                         <Button x:Name="PowerButton"
                                 Grid.Column="0"
@@ -64,11 +62,10 @@
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 Padding="10,9"
-                                UseSystemFocusVisuals="False"
-                                IsTabStop="False">
+                                AutomationProperties.Name="DPI обход">
                             <StackPanel Spacing="4">
                                 <Grid ColumnDefinitions="Auto,*">
-                                    <Viewbox Width="13" Height="13" VerticalAlignment="Center">
+                                    <Viewbox Width="13" Height="13" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
                                         <Canvas Width="24" Height="24">
                                             <Path x:Name="PowerIcon"
                                                   Data="F1 M13 3 L8 14 L12.2 14 L11 21 L16 10 L11.8 10 Z"
@@ -96,11 +93,10 @@
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 Padding="10,9"
-                                UseSystemFocusVisuals="False"
-                                IsTabStop="False">
+                                AutomationProperties.Name="Telegram прокси">
                             <StackPanel Spacing="4">
                                 <Grid ColumnDefinitions="Auto,*">
-                                    <Viewbox Width="13" Height="13" VerticalAlignment="Center">
+                                    <Viewbox Width="13" Height="13" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
                                         <Canvas Width="24" Height="24">
                                             <Path x:Name="TgPowerIcon"
                                                   Data="M3 12 L21 4 L14 20 L10 14 Z"
@@ -127,19 +123,18 @@
                             BorderThickness="1"
                             CornerRadius="8"
                             Padding="10,7"
-                            UseSystemFocusVisuals="False"
-                            IsTabStop="False">
+                            AutomationProperties.Name="Активный пресет">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <StackPanel Grid.Column="0" Spacing="1">
                                 <TextBlock Text="АКТИВНЫЙ ПРЕСЕТ" FontSize="9" FontWeight="SemiBold" Foreground="{ThemeResource TextMutedBrush}" />
                                 <TextBlock x:Name="ActivePresetNameText" Text="general.bat" FontSize="11.5" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                            <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                            <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                         </Grid>
                     </Button>
 
                     <!-- Combined Action Row -->
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsTabStop="False">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                         <Button x:Name="ToggleAllButton"
                                 Grid.Column="0"
                                 Click="ToggleAllButton_Click"
@@ -162,91 +157,90 @@
                                 CornerRadius="6"
                                 Height="32"
                                 Padding="10,0"
-                                ToolTipService.ToolTip="Подключить Telegram к прокси"
-                                UseSystemFocusVisuals="False"
-                                IsTabStop="False">
-                            <FontIcon Glyph="&#xE724;" FontSize="12" />
+                                AutomationProperties.Name="Подключить Telegram к прокси"
+                                ToolTipService.ToolTip="Подключить Telegram к прокси">
+                            <FontIcon Glyph="&#xE724;" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
                         </Button>
                     </Grid>
 
                     <Border Style="{StaticResource HairlineDividerStyle}" />
 
                     <!-- Footer Buttons -->
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsTabStop="False">
-                        <Button Grid.Column="0"
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <Button x:Name="TrayOpenFullButton"
+                                Grid.Column="0"
                                 Click="OpenFullAppButton_Click"
                                 services:MotionBehavior.PressScale="True"
                                 Style="{StaticResource SecondaryActionButtonStyle}"
                                 HorizontalAlignment="Stretch"
                                 Height="28"
                                 Padding="0"
-                                UseSystemFocusVisuals="False"
-                                IsTabStop="False">
+                                AutomationProperties.Name="Открыть окно">
                             <TextBlock Text="Открыть" FontSize="11" />
                         </Button>
-                        <Button Grid.Column="1"
+                        <Button x:Name="TrayExitAppButton"
+                                Grid.Column="1"
                                 Click="ExitAppButton_Click"
                                 services:MotionBehavior.PressScale="True"
                                 Style="{StaticResource DangerActionButtonStyle}"
                                 HorizontalAlignment="Stretch"
                                 Height="28"
                                 Padding="0"
-                                UseSystemFocusVisuals="False"
-                                IsTabStop="False">
+                                AutomationProperties.Name="Выйти из приложения">
                             <TextBlock Text="Выйти" FontSize="11" />
                         </Button>
                     </Grid>
                 </StackPanel>
 
                 <!-- 2. Context Menu Panel (Right-Click) -->
-                <StackPanel x:Name="MenuPanel" Padding="6" Spacing="2" Visibility="Collapsed" IsTabStop="False">
-                    <Button Click="OpenFullAppButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" UseSystemFocusVisuals="False" IsTabStop="False">
+                <StackPanel x:Name="MenuPanel" Padding="6" Spacing="2" Visibility="Collapsed">
+                    <Button x:Name="MenuOpenAppButton" Click="OpenFullAppButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" AutomationProperties.Name="Открыть окно">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xE8A7;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <FontIcon Glyph="&#xE8A7;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock Text="Открыть окно" FontSize="12" Foreground="{ThemeResource TextPrimaryBrush}" />
                         </StackPanel>
                     </Button>
 
-                    <Button Click="ToggleAllButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" UseSystemFocusVisuals="False" IsTabStop="False">
+                    <Button x:Name="MenuToggleAllButton" Click="ToggleAllButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon x:Name="MenuToggleAllIcon" Glyph="&#xE7E8;" FontSize="12" />
+                            <FontIcon x:Name="MenuToggleAllIcon" Glyph="&#xE7E8;" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock x:Name="MenuToggleAllText" Text="Запустить всё" FontSize="12" Foreground="{ThemeResource TextPrimaryBrush}" />
                         </StackPanel>
                     </Button>
 
-                    <Button x:Name="MenuConnectTelegramButton" Click="ConnectTelegramButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource TileButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" UseSystemFocusVisuals="False" IsTabStop="False">
+                    <Button x:Name="MenuConnectTelegramButton" Click="ConnectTelegramButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource TileButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" AutomationProperties.Name="Подключить Telegram">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xE724;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <FontIcon Glyph="&#xE724;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock Text="Подключить Telegram" FontSize="12" Foreground="{ThemeResource TextPrimaryBrush}" />
                         </StackPanel>
                     </Button>
 
-                    <Button Click="MenuDiagnosticsButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" UseSystemFocusVisuals="False" IsTabStop="False">
+                    <Button x:Name="MenuDiagnosticsButton" Click="MenuDiagnosticsButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" AutomationProperties.Name="Диагностика">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xE9D9;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <FontIcon Glyph="&#xE9D9;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock Text="Диагностика" FontSize="12" Foreground="{ThemeResource TextPrimaryBrush}" />
                         </StackPanel>
                     </Button>
 
-                    <Border Style="{StaticResource HairlineDividerStyle}" Margin="6,2" IsTabStop="False" />
+                    <Border Style="{StaticResource HairlineDividerStyle}" Margin="6,2" />
 
-                    <Button Click="OpenSettingsButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" UseSystemFocusVisuals="False" IsTabStop="False">
+                    <Button x:Name="MenuSettingsButton" Click="OpenSettingsButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" AutomationProperties.Name="Настройки">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xE713;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <FontIcon Glyph="&#xE713;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock Text="Настройки" FontSize="12" Foreground="{ThemeResource TextPrimaryBrush}" />
                         </StackPanel>
                     </Button>
 
-                    <Button x:Name="MenuUpdateButton" Click="MenuUpdateButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" UseSystemFocusVisuals="False" IsTabStop="False" Visibility="Collapsed">
+                    <Button x:Name="MenuUpdateButton" Click="MenuUpdateButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" Visibility="Collapsed" AutomationProperties.Name="Обновить">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xE896;" FontSize="12" Foreground="{ThemeResource StatusWarningBrush}" />
+                            <FontIcon Glyph="&#xE896;" FontSize="12" Foreground="{ThemeResource StatusWarningBrush}" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock x:Name="MenuUpdateText" Text="Обновить" FontSize="12" Foreground="{ThemeResource StatusWarningBrush}" />
                         </StackPanel>
                     </Button>
 
-                    <Button Click="ExitAppButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" UseSystemFocusVisuals="False" IsTabStop="False">
+                    <Button x:Name="MenuExitButton" Click="ExitAppButton_Click" services:MotionBehavior.PressScale="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Height="30" Padding="10,0" CornerRadius="5" AutomationProperties.Name="Выход">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xE7E8;" FontSize="12" Foreground="{ThemeResource StatusDangerBrush}" />
+                            <FontIcon Glyph="&#xE7E8;" FontSize="12" Foreground="{ThemeResource StatusDangerBrush}" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock Text="Выход" FontSize="12" Foreground="{ThemeResource StatusDangerBrush}" />
                         </StackPanel>
                     </Button>
@@ -254,7 +248,7 @@
                     <Border Style="{StaticResource HairlineDividerStyle}" Margin="6,2" IsTabStop="False" />
 
                     <Border Padding="10,3" IsTabStop="False">
-                        <TextBlock x:Name="MenuVersionText" Text="Zapret Mirrly GUI v2.1.1" FontSize="10" Foreground="{ThemeResource TextMutedBrush}" />
+                        <TextBlock x:Name="MenuVersionText" Text="Zapret Mirrly GUI v2.1.2" FontSize="10" Foreground="{ThemeResource TextMutedBrush}" />
                     </Border>
                 </StackPanel>
             </Grid>

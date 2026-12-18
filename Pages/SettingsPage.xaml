@@ -82,7 +82,7 @@
                                         <TextBlock Text="Язык интерфейса" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Язык интерфейса приложения (RU / EN)" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ComboBox Grid.Column="1" x:Name="AppLanguageComboBox" Width="220" SelectionChanged="AppLanguageComboBox_SelectionChanged" VerticalAlignment="Center">
+                                    <ComboBox Grid.Column="1" x:Name="AppLanguageComboBox" Width="220" SelectionChanged="AppLanguageComboBox_SelectionChanged" VerticalAlignment="Center" AutomationProperties.Name="Язык интерфейса">
                                         <ComboBoxItem Content="Авто (Система)" Tag="auto" />
                                         <ComboBoxItem Content="Русский" Tag="ru" />
                                         <ComboBoxItem Content="English" Tag="en" />
@@ -96,7 +96,7 @@
                                         <TextBlock Text="Цветовая тема" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Светлая, Тёмная или Чёрный графит (AMOLED)" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ComboBox Grid.Column="1" x:Name="AppThemeComboBox" Width="220" SelectionChanged="AppThemeComboBox_SelectionChanged" VerticalAlignment="Center">
+                                    <ComboBox Grid.Column="1" x:Name="AppThemeComboBox" Width="220" SelectionChanged="AppThemeComboBox_SelectionChanged" VerticalAlignment="Center" AutomationProperties.Name="Цветовая тема">
                                         <ComboBoxItem Content="Тёмная" Tag="Dark" />
                                         <ComboBoxItem Content="Чёрный графит" Tag="Amoled" />
                                         <ComboBoxItem Content="Светлая" Tag="Light" />
@@ -110,7 +110,7 @@
                                         <TextBlock Text="Фон главного окна" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Mica — минимум нагрузки на GPU; Acrylic — матовое стекло" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ComboBox Grid.Column="1" x:Name="AppBackdropComboBox" Width="220" SelectionChanged="AppBackdropComboBox_SelectionChanged" VerticalAlignment="Center">
+                                    <ComboBox Grid.Column="1" x:Name="AppBackdropComboBox" Width="220" SelectionChanged="AppBackdropComboBox_SelectionChanged" VerticalAlignment="Center" AutomationProperties.Name="Фон главного окна">
                                         <ComboBoxItem Content="Mica (Рекомендуется)" Tag="Mica" />
                                         <ComboBoxItem Content="Acrylic (Матовое стекло)" Tag="Acrylic" />
                                         <ComboBoxItem Content="Сплошной фон" Tag="None" />
@@ -124,7 +124,7 @@
                                         <TextBlock Text="Размытие виджета в трее (Acrylic)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Полупрозрачный фон окна в области уведомлений" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" x:Name="TrayBackdropToggle" OnContent="" OffContent="" MinWidth="0" Toggled="TrayBackdropToggle_Toggled" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="TrayBackdropToggle" OnContent="" OffContent="" MinWidth="0" Toggled="TrayBackdropToggle_Toggled" VerticalAlignment="Center" AutomationProperties.Name="Размытие виджета в трее (Acrylic)" />
                                 </Grid>
 
                                 <Border Style="{StaticResource HairlineDividerStyle}" />
@@ -134,7 +134,7 @@
                                         <TextBlock Text="Монохромная иконка в трее" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Монохромная иконка в области уведомлений, адаптируется под цвет панели задач Windows" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" x:Name="MonochromeTrayIconToggle" OnContent="" OffContent="" MinWidth="0" Toggled="MonochromeTrayIconToggle_Toggled" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="MonochromeTrayIconToggle" OnContent="" OffContent="" MinWidth="0" Toggled="MonochromeTrayIconToggle_Toggled" VerticalAlignment="Center" AutomationProperties.Name="Монохромная иконка в трее" />
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -177,7 +177,7 @@
                                         <TextBlock Text="Запускать вместе с Windows" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Автоматический старт GUI при входе в систему" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" x:Name="RunAtStartupToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="RunAtStartupToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Запускать вместе с Windows" />
                                 </Grid>
 
                                 <Border Style="{StaticResource HairlineDividerStyle}" />
@@ -187,7 +187,7 @@
                                         <TextBlock Text="Сворачивать в трей при закрытии" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Кнопка «Закрыть» скрывает окно в область уведомлений" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" x:Name="MinimizeToTrayOnCloseToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="MinimizeToTrayOnCloseToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Сворачивать в трей при закрытии" />
                                 </Grid>
 
                                 <Border Style="{StaticResource HairlineDividerStyle}" />
@@ -197,7 +197,7 @@
                                         <TextBlock Text="Сворачивать в трей при минимизации" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Скрывает окно с панели задач при обычном сворачивании" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" x:Name="MinimizeToTrayOnMinimizeToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="MinimizeToTrayOnMinimizeToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Сворачивать в трей при минимизации" />
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -223,7 +223,7 @@
                                         <TextBlock Text="Включить глобальные горячие клавиши" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Быстрое переключение обхода DPI и Telegram Proxy" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" x:Name="HotKeysEnabledToggle" OnContent="" OffContent="" MinWidth="0" Toggled="HotKeysEnabledToggle_Toggled" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="HotKeysEnabledToggle" OnContent="" OffContent="" MinWidth="0" Toggled="HotKeysEnabledToggle_Toggled" VerticalAlignment="Center" AutomationProperties.Name="Включить глобальные горячие клавиши" />
                                 </Grid>
 
                                 <Border Style="{StaticResource HairlineDividerStyle}" />
@@ -242,8 +242,9 @@
                                     <Button Grid.Column="2" x:Name="HotKeyDpiClearBtn" Click="HotKeyClearButton_Click" Tag="dpi"
                                             services:MotionBehavior.PressScale="True"
                                             Style="{StaticResource SecondaryActionButtonStyle}" Width="32" Height="32" Padding="0"
+                                            AutomationProperties.Name="Очистить сочетание"
                                             ToolTipService.ToolTip="Очистить сочетание">
-                                        <FontIcon Glyph="&#xE711;" FontSize="11" />
+                                        <FontIcon Glyph="&#xE711;" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
                                     </Button>
                                 </Grid>
 
@@ -263,8 +264,9 @@
                                     <Button Grid.Column="2" x:Name="HotKeyTgClearBtn" Click="HotKeyClearButton_Click" Tag="tg"
                                             services:MotionBehavior.PressScale="True"
                                             Style="{StaticResource SecondaryActionButtonStyle}" Width="32" Height="32" Padding="0"
+                                            AutomationProperties.Name="Очистить сочетание"
                                             ToolTipService.ToolTip="Очистить сочетание">
-                                        <FontIcon Glyph="&#xE711;" FontSize="11" />
+                                        <FontIcon Glyph="&#xE711;" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
                                     </Button>
                                 </Grid>
 
@@ -284,8 +286,9 @@
                                     <Button Grid.Column="2" x:Name="HotKeyAllClearBtn" Click="HotKeyClearButton_Click" Tag="all"
                                             services:MotionBehavior.PressScale="True"
                                             Style="{StaticResource SecondaryActionButtonStyle}" Width="32" Height="32" Padding="0"
+                                            AutomationProperties.Name="Очистить сочетание"
                                             ToolTipService.ToolTip="Очистить сочетание">
-                                        <FontIcon Glyph="&#xE711;" FontSize="11" />
+                                        <FontIcon Glyph="&#xE711;" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
                                     </Button>
                                 </Grid>
 
@@ -352,8 +355,8 @@
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="Пользовательские диапазоны портов (опционально, например 1024-1934,1936-65535)" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                                        <TextBox Grid.Column="0" x:Name="GameCustomTcpPortsBox" PlaceholderText="TCP: 1024-65535" Style="{StaticResource MirrlyTextBoxStyle}" FontFamily="Consolas" />
-                                        <TextBox Grid.Column="1" x:Name="GameCustomUdpPortsBox" PlaceholderText="UDP: 1024-65535" Style="{StaticResource MirrlyTextBoxStyle}" FontFamily="Consolas" />
+                                        <TextBox Grid.Column="0" x:Name="GameCustomTcpPortsBox" PlaceholderText="TCP: 1024-65535" Style="{StaticResource MirrlyTextBoxStyle}" FontFamily="Consolas" AutomationProperties.Name="Порт TCP для игр" />
+                                        <TextBox Grid.Column="1" x:Name="GameCustomUdpPortsBox" PlaceholderText="UDP: 1024-65535" Style="{StaticResource MirrlyTextBoxStyle}" FontFamily="Consolas" AutomationProperties.Name="Порт UDP для игр" />
                                     </Grid>
                                 </StackPanel>
                             </StackPanel>
@@ -369,7 +372,7 @@
                                         <TextBlock Text="Профиль YouTube WS (Lua wssize)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Специальный профиль для googlevideo.com" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ComboBox Grid.Column="1" x:Name="YoutubeWsComboBox" Width="260" VerticalAlignment="Center">
+                                    <ComboBox Grid.Column="1" x:Name="YoutubeWsComboBox" Width="260" VerticalAlignment="Center" AutomationProperties.Name="Профиль YouTube WS (Lua wssize)">
                                         <ComboBoxItem Content="Отключен (disabled)" Tag="disabled" />
                                         <ComboBoxItem Content="ws-fake (fake + multidisorder)" Tag="ws-fake" />
                                         <ComboBoxItem Content="ws-disorder (По умолчанию)" Tag="ws-disorder" />
@@ -382,11 +385,11 @@
                                 <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="10">
                                     <StackPanel Grid.Column="0" Spacing="4">
                                         <TextBlock Text="Discord UDP (ACTIVE_DISCORD_UDP.bin)" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                        <ComboBox x:Name="DiscordFakeComboBox" HorizontalAlignment="Stretch" />
+                                        <ComboBox x:Name="DiscordFakeComboBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Профиль фейков Discord" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Spacing="4">
                                         <TextBlock Text="Game UDP (ACTIVE_GAME_UDP.bin)" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                        <ComboBox x:Name="GameFakeComboBox" HorizontalAlignment="Stretch" />
+                                        <ComboBox x:Name="GameFakeComboBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Профиль фейков для игр" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
                                         <Button x:Name="ApplyFakesBtn" Click="ApplyFakesBtn_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32">
@@ -439,7 +442,7 @@
                                         <TextBlock Text="Автообучение списка (Auto Hostlist)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Добавлять сбойные домены в lists\autohostlist.txt в GUI и службе" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" x:Name="AutoHostlistToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="AutoHostlistToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Автообучение списка (Auto Hostlist)" />
                                 </Grid>
 
                                 <Border Style="{StaticResource HairlineDividerStyle}" />
@@ -449,7 +452,7 @@
                                         <TextBlock Text="Привязка к интерфейсу (--wf-iface)" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Ограничить winws2 выбранным сетевым адаптером" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ComboBox Grid.Column="1" x:Name="BindInterfaceComboBox" Width="260" VerticalAlignment="Center" />
+                                    <ComboBox Grid.Column="1" x:Name="BindInterfaceComboBox" Width="260" VerticalAlignment="Center" AutomationProperties.Name="Привязка к интерфейсу (--wf-iface)" />
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -486,7 +489,7 @@
                                         <TextBlock Text="Автоопределение рабочих путей" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                         <TextBlock Text="Отключите, чтобы задать пользовательские папки вручную" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" x:Name="AutoPathsToggle" OnContent="" OffContent="" MinWidth="0" Toggled="AutoPathsToggle_Toggled" VerticalAlignment="Center" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="AutoPathsToggle" OnContent="" OffContent="" MinWidth="0" Toggled="AutoPathsToggle_Toggled" VerticalAlignment="Center" AutomationProperties.Name="Автоопределение рабочих путей" />
                                 </Grid>
 
                                 <Border Style="{StaticResource HairlineDividerStyle}" />
@@ -494,8 +497,8 @@
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="Папка zapret (где находится bin\winws2.exe)" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <TextBox Grid.Column="0" x:Name="CustomZapretRootTextBox" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="Автоопределение" IsReadOnly="True" />
-                                        <Button Grid.Column="1" x:Name="BrowseZapretRootBtn" Click="BrowseZapretRootBtn_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}">
+                                        <TextBox Grid.Column="0" x:Name="CustomZapretRootTextBox" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="Автоопределение" IsReadOnly="True" AutomationProperties.Name="Путь к папке zapret" />
+                                        <Button Grid.Column="1" x:Name="BrowseZapretRootBtn" Click="BrowseZapretRootBtn_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" AutomationProperties.Name="Выбрать папку zapret">
                                             <TextBlock Text="Обзор..." />
                                         </Button>
                                     </Grid>
@@ -504,8 +507,8 @@
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="Папка списков доменов (lists)" Style="{StaticResource MirrlyTextSmallStyle}" />
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <TextBox Grid.Column="0" x:Name="CustomListsPathTextBox" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="zapret\lists (по умолчанию)" IsReadOnly="True" />
-                                        <Button Grid.Column="1" x:Name="BrowseListsPathBtn" Click="BrowseListsPathBtn_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}">
+                                        <TextBox Grid.Column="0" x:Name="CustomListsPathTextBox" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="zapret\lists (по умолчанию)" IsReadOnly="True" AutomationProperties.Name="Путь к папке lists" />
+                                        <Button Grid.Column="1" x:Name="BrowseListsPathBtn" Click="BrowseListsPathBtn_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" AutomationProperties.Name="Выбрать папку lists">
                                             <TextBlock Text="Обзор..." />
                                         </Button>
                                     </Grid>
@@ -518,8 +521,8 @@
                                 <TextBlock Text="РЕЗЕРВНОЕ КОПИРОВАНИЕ (ZIP)" Style="{StaticResource SectionEyebrowStyle}" />
 
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBox Grid.Column="0" x:Name="CustomBackupPathTextBox" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="Выберите папку для бэкапов" IsReadOnly="True" />
-                                    <Button Grid.Column="1" x:Name="BrowseBackupPathBtn" Click="BrowseBackupPathBtn_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}">
+                                    <TextBox Grid.Column="0" x:Name="CustomBackupPathTextBox" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="Выберите папку для бэкапов" IsReadOnly="True" AutomationProperties.Name="Путь к папке бэкапов" />
+                                    <Button Grid.Column="1" x:Name="BrowseBackupPathBtn" Click="BrowseBackupPathBtn_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" AutomationProperties.Name="Выбрать папку для бэкапов">
                                         <TextBlock Text="Обзор..." />
                                     </Button>
                                 </Grid>
@@ -646,21 +649,21 @@
 
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                     <TextBlock Grid.Column="0" Text="Проверять обновления Zapret Mirrly GUI" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ToggleSwitch Grid.Column="1" x:Name="AutoCheckGuiUpdatesToggle" OnContent="" OffContent="" MinWidth="0" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="AutoCheckGuiUpdatesToggle" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Проверять обновления Zapret Mirrly GUI" />
                                 </Grid>
 
                                 <Border Style="{StaticResource HairlineDividerStyle}" />
 
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                     <TextBlock Grid.Column="0" Text="Проверять обновления ядра Flowseal zapret2" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ToggleSwitch Grid.Column="1" x:Name="AutoUpdateToggle" OnContent="" OffContent="" MinWidth="0" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="AutoUpdateToggle" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Проверять обновления ядра Flowseal zapret2" />
                                 </Grid>
 
                                 <Border Style="{StaticResource HairlineDividerStyle}" />
 
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                     <TextBlock Grid.Column="0" Text="Обновлять базу ipset-all.txt при запуске" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ToggleSwitch Grid.Column="1" x:Name="AutoUpdateDatabaseToggle" OnContent="" OffContent="" MinWidth="0" />
+                                    <ToggleSwitch Grid.Column="1" x:Name="AutoUpdateDatabaseToggle" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Обновлять базу ipset-all.txt при запуске" />
                                 </Grid>
                             </StackPanel>
                         </Border>

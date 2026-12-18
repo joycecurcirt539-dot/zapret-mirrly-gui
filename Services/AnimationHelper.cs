@@ -89,6 +89,16 @@ public static class AnimationHelper
 
         EnsureRenderTransforms(element, out var translate, out var scale);
 
+        if (!AccessibilityService.AreAnimationsEnabled())
+        {
+            translate.X = 0.0;
+            translate.Y = 0.0;
+            scale.ScaleX = 1.0;
+            scale.ScaleY = 1.0;
+            element.Opacity = 1.0;
+            return;
+        }
+
         translate.X = offsetX;
         translate.Y = offsetY;
         scale.ScaleX = scaleFrom;
@@ -181,7 +191,7 @@ public static class AnimationHelper
         var opacityAnim = new DoubleAnimation
         {
             From = 1.0,
-            To = 0.55,
+            To = AccessibilityService.AreAnimationsEnabled() ? 0.55 : 1.0,
             Duration = TimeSpan.FromMilliseconds(1300),
             EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
         };
@@ -257,6 +267,7 @@ public static class AnimationHelper
 
         banner.Visibility = Visibility.Visible;
         AnimateElementEntrance(banner, 0, -4, scaleFrom: 0.98, durationMs: 160);
+        AccessibilityService.Announce(label, message);
 
         try
         {
@@ -280,6 +291,16 @@ public static class AnimationHelper
         int durationMs = 130)
     {
         EnsureRenderTransforms(element, out var translate, out var scale);
+
+        if (!AccessibilityService.AreAnimationsEnabled())
+        {
+            translate.X = targetOffsetX;
+            translate.Y = targetOffsetY;
+            scale.ScaleX = scaleTo;
+            scale.ScaleY = scaleTo;
+            element.Opacity = 0.0;
+            return;
+        }
 
         var tcs = new TaskCompletionSource<bool>();
         var sb = new Storyboard();

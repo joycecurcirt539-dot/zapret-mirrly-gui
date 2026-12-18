@@ -61,6 +61,13 @@ public static class MotionBehavior
     {
         AnimationHelper.EnsureRenderTransforms(element, out _, out var scale);
 
+        if (!AccessibilityService.AreAnimationsEnabled())
+        {
+            scale.ScaleX = 1.0;
+            scale.ScaleY = 1.0;
+            return;
+        }
+
         if (_activeStoryboards.TryGetValue(element, out var oldSb))
         {
             oldSb.Stop();

@@ -57,6 +57,7 @@ public sealed partial class SupportPage : Page
             dp.SetText(PrimaryCloudTipsUrl);
             Clipboard.SetContent(dp);
             AnimationHelper.FlashCopyConfirmationAsync(CopyDonateIcon, "\uE8C8");
+            AccessibilityService.Announce(CopyDonateLinkButton, LocalizationService.T("Ссылка CloudTips скопирована.", "CloudTips link copied."));
         }
         catch { }
     }

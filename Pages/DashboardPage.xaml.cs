@@ -62,7 +62,7 @@ public sealed partial class DashboardPage : Page
 
     private void SyncStatusPulse()
     {
-        if (ViewModel.IsRunning && IsLoaded)
+        if (ViewModel.IsRunning && IsLoaded && AccessibilityService.AreAnimationsEnabled())
         {
             _pulseStoryboard ??= AnimationHelper.CreateStatusPulseStoryboard(StatusBadgeBox);
             _pulseStoryboard.Begin();
@@ -78,13 +78,19 @@ public sealed partial class DashboardPage : Page
     {
         ViewModel.CopyLogCommand.Execute(null);
         if (!string.IsNullOrEmpty(ViewModel.LaunchLogText))
+        {
             AnimationHelper.FlashCopyConfirmationAsync(CopyLogIcon);
+            AccessibilityService.Announce(CopyLogButton, LocalizationService.T("Журнал запуска скопирован.", "Launch log copied."));
+        }
     }
 
     private void CopyArgsButton_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.CopyArgsCommand.Execute(null);
         if (!string.IsNullOrEmpty(ViewModel.PresetArgumentsText))
+        {
             AnimationHelper.FlashCopyConfirmationAsync(CopyArgsIcon);
+            AccessibilityService.Announce(CopyArgsButton, LocalizationService.T("Аргументы командной строки скопированы.", "Command-line arguments copied."));
+        }
     }
 }

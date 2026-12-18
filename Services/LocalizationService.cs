@@ -30,6 +30,8 @@ public static class LocalizationService
         "OrigOnContent", typeof(string), typeof(LocalizationService), new PropertyMetadata(null));
     private static readonly DependencyProperty OrigOffContentProperty = DependencyProperty.RegisterAttached(
         "OrigOffContent", typeof(string), typeof(LocalizationService), new PropertyMetadata(null));
+    private static readonly DependencyProperty OrigAutomationNameProperty = DependencyProperty.RegisterAttached(
+        "OrigAutomationName", typeof(string), typeof(LocalizationService), new PropertyMetadata(null));
 
     private static readonly Dictionary<string, string> RuToEn = new(StringComparer.Ordinal)
     {
@@ -83,13 +85,13 @@ public static class LocalizationService
         ["Тестирование стратегий и системные проверки"] = "Strategy testing and system checks",
         ["Версия актуальна"] = "Up to date",
         ["Приложение актуально"] = "Application is up to date",
-        ["Установлена последняя версия Zapret Mirrly GUI (v2.1.1)."] = "You have the latest version of Zapret Mirrly GUI (v2.1.1).",
+        ["Установлена последняя версия Zapret Mirrly GUI (v2.1.2)."] = "You have the latest version of Zapret Mirrly GUI (v2.1.2).",
         ["Поддержать"] = "Support",
         ["Поддержка разработки и авторы компонентов"] = "Support development and component authors",
         ["Настройки"] = "Settings",
         ["Параметры приложения, фильтров и обновлений"] = "Application, filter, and update settings",
-        ["Что нового в v2.1.1"] = "What is new in v2.1.1",
-        ["Версия 2.1.1"] = "Version 2.1.1",
+        ["Что нового в v2.1.2"] = "What is new in v2.1.2",
+        ["Версия 2.1.2"] = "Version 2.1.2",
 
         // Tray Window
         ["Доступно обновление"] = "Update available",
@@ -318,8 +320,8 @@ public static class LocalizationService
         ["Сайт"] = "Website",
         ["Единый официальный портал всех проектов, релизов и документации экосистемы MirrlyDev."] = "Unified official portal for all projects, releases, and docs in the MirrlyDev ecosystem.",
         ["Автор: joycecurcirt539-dot"] = "Author: joycecurcirt539-dot",
-        ["Zapret Mirrly GUI v2.1.1 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine."] = "Zapret Mirrly GUI v2.1.1 — shell for winws2 (Flowseal v2.0) and mirrlyengine.",
-        ["Zapret Mirrly GUI v2.1.1  •  Flowseal zapret2 + mirrlyengine"] = "Zapret Mirrly GUI v2.1.1  •  Flowseal zapret2 + mirrlyengine",
+        ["Zapret Mirrly GUI v2.1.2 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine."] = "Zapret Mirrly GUI v2.1.2 — shell for winws2 (Flowseal v2.0) and mirrlyengine.",
+        ["Zapret Mirrly GUI v2.1.2  •  Flowseal zapret2 + mirrlyengine"] = "Zapret Mirrly GUI v2.1.2  •  Flowseal zapret2 + mirrlyengine",
 
         // SettingsPage — Global HotKeys
         ["ГОРЯЧИЕ КЛАВИШИ"] = "GLOBAL HOTKEYS",
@@ -346,7 +348,39 @@ public static class LocalizationService
         ["Переустановка ядра zapret v2.0.0"] = "Reinstall zapret v2.0.0 core",
         ["ДВИЖОК MIRRLYENGINE"] = "MIRRLYENGINE CORE",
         ["МОНИТОР ПЕРЕХВАТА WINWS2"] = "WINWS2 BYPASS MONITOR",
-        ["-- мс"] = "-- ms"
+        ["-- мс"] = "-- ms",
+        ["Пакет Unigram (UWP)"] = "Unigram package (UWP)",
+        ["Автозапуск прокси с приложением"] = "Auto-start proxy with app",
+        ["Секрет MTProto"] = "MTProto secret",
+        ["Домен Cloudflare Worker"] = "Cloudflare Worker domain",
+        ["Логин SOCKS5"] = "SOCKS5 username",
+        ["Пароль SOCKS5"] = "SOCKS5 password",
+        ["Точная настройка DPI и сети"] = "Advanced DPI & network tuning",
+        ["Список стратегий (пресет)"] = "Bypass strategy preset",
+        ["Список типов тестирования"] = "Test mode",
+        ["Выбор пресетов"] = "Preset selection",
+        ["Таймаут проверки"] = "Probe timeout",
+        ["Свой домен или хост для проверки"] = "Custom domain or host to probe",
+        ["Журнал диагностики"] = "Diagnostics log",
+        ["Поиск по списку"] = "Search list",
+        ["Редактор списка доменов и IP"] = "Domain and IP list editor",
+        ["Порт TCP для игр"] = "Custom TCP game ports",
+        ["Порт UDP для игр"] = "Custom UDP game ports",
+        ["Профиль фейков Discord"] = "Discord fake profile",
+        ["Профиль фейков для игр"] = "Game fake profile",
+        ["Путь к папке zapret"] = "zapret folder path",
+        ["Путь к папке lists"] = "lists folder path",
+        ["Путь к папке бэкапов"] = "Backups folder path",
+        ["Подключение к активному прокси"] = "Connect active proxy",
+        ["Управление прокси Telegram"] = "Toggle Telegram proxy",
+        ["Выбрать активный пресет DPI"] = "Select active DPI preset",
+        ["Запустить или остановить всё"] = "Start or stop all services",
+        ["Закрыть окно приложения в трей"] = "Hide app",
+        ["Оптимизирует доставку пакетов без задержки"] = "Send small packets immediately without Nagle buffering",
+        ["QR-код CloudTips для поддержки разработки"] = "CloudTips QR code for supporting development",
+        ["Выбрать папку zapret"] = "Browse zapret folder",
+        ["Выбрать папку lists"] = "Browse lists folder",
+        ["Выбрать папку для бэкапов"] = "Browse backup folder"
     };
 
     public static void Initialize(string? configuredLanguage)
@@ -418,6 +452,16 @@ public static class LocalizationService
             else if (tip is DependencyObject tipObj)
             {
                 ApplyRecursive(tipObj, visited);
+            }
+
+            var autoName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(toolTipOwner);
+            if (!string.IsNullOrEmpty(autoName))
+            {
+                var nextAuto = ResolveSwappedValue(toolTipOwner, OrigAutomationNameProperty, autoName);
+                if (nextAuto != autoName)
+                {
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toolTipOwner, nextAuto);
+                }
             }
         }
 

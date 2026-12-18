@@ -81,7 +81,7 @@
 
                             <Border Grid.Column="1" Background="{ThemeResource SurfaceElevatedBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="9,4">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE839;" FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <FontIcon Glyph="&#xE839;" FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                                     <TextBlock x:Name="IspStatusTextBlock" Text="Провайдер: определение..." FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Border>
@@ -97,8 +97,9 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" Spacing="4">
-                                <TextBlock Text="Тип проверки" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                <ComboBox x:Name="TestTypeComboBox" HorizontalAlignment="Stretch" SelectionChanged="TestTypeComboBox_SelectionChanged" Height="34">
+                                <TextBlock x:Name="TestTypeLabel" Text="Тип проверки" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                <ComboBox x:Name="TestTypeComboBox" HorizontalAlignment="Stretch" SelectionChanged="TestTypeComboBox_SelectionChanged" Height="34"
+                                          AutomationProperties.Name="Список типов тестирования">
                                     <ComboBoxItem Content="Стандартный (HTTP)" Tag="standard" IsSelected="True" />
                                     <ComboBoxItem Content="DPI Checker (TCP 16-20)" Tag="dpi" />
                                 </ComboBox>
@@ -107,7 +108,8 @@
                             <StackPanel Grid.Column="1" Spacing="4">
                                 <TextBlock Text="Режим прогона" Style="{StaticResource MirrlyTextSmallStyle}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                    <ComboBox Grid.Column="0" x:Name="RunModeComboBox" HorizontalAlignment="Stretch" SelectionChanged="RunModeComboBox_SelectionChanged" Height="34">
+                                    <ComboBox Grid.Column="0" x:Name="RunModeComboBox" HorizontalAlignment="Stretch" SelectionChanged="RunModeComboBox_SelectionChanged" Height="34"
+                                              AutomationProperties.Name="Выбор пресетов">
                                         <ComboBoxItem Content="Все пресеты" Tag="all" IsSelected="True" />
                                         <ComboBoxItem Content="Выборочно" Tag="select" />
                                     </ComboBox>
@@ -127,7 +129,8 @@
 
                             <StackPanel Grid.Column="2" Spacing="4">
                                 <TextBlock Text="Таймаут" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                <ComboBox x:Name="TimeoutComboBox" HorizontalAlignment="Stretch" Height="34">
+                                <ComboBox x:Name="TimeoutComboBox" HorizontalAlignment="Stretch" Height="34"
+                                          AutomationProperties.Name="Таймаут проверки">
                                     <ComboBoxItem Content="2 сек" Tag="2" />
                                     <ComboBoxItem Content="5 сек" Tag="5" IsSelected="True" />
                                     <ComboBoxItem Content="10 сек" Tag="10" />
@@ -154,7 +157,8 @@
 
                         <Grid x:Name="CustomDpiHostRow" Visibility="Collapsed" ColumnDefinitions="Auto,*" ColumnSpacing="10">
                             <TextBlock Grid.Column="0" Text="Свой хост DPI Checker:" VerticalAlignment="Center" Style="{StaticResource MirrlyTextSmallStyle}" />
-                            <TextBox Grid.Column="1" x:Name="CustomDpiHostTextBox" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="По умолчанию suite.v2.json (например: cdn.example.com)" TextChanged="CustomDpiHostTextBox_TextChanged" />
+                            <TextBox Grid.Column="1" x:Name="CustomDpiHostTextBox" Style="{StaticResource MirrlyTextBoxStyle}" PlaceholderText="По умолчанию suite.v2.json (например: cdn.example.com)" TextChanged="CustomDpiHostTextBox_TextChanged"
+                                     AutomationProperties.Name="Свой домен или хост для проверки" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -169,15 +173,15 @@
                                 <TextBlock x:Name="StatusStripTextBlock" Text="Готово" Style="{StaticResource MirrlyTextSmallStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
 
-                            <Button Grid.Column="1" x:Name="OpenReportsFolderButton" Click="OpenReportsFolderButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="28" MinHeight="28" Padding="10,0" ToolTipService.ToolTip="Открыть папку с отчетами test results">
+                            <Button Grid.Column="1" x:Name="OpenReportsFolderButton" Click="OpenReportsFolderButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="28" MinHeight="28" Padding="10,0" ToolTipService.ToolTip="Открыть папку с отчетами test results" AutomationProperties.Name="Открыть папку с отчетами test results">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE8B7;" FontSize="12" />
+                                    <FontIcon Glyph="&#xE8B7;" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
                                     <TextBlock Text="Отчеты" FontSize="11.5" />
                                 </StackPanel>
                             </Button>
 
-                            <Button Grid.Column="2" x:Name="CopyConsoleButton" Click="CopyConsoleButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="28" MinHeight="28" Width="28" Padding="0" ToolTipService.ToolTip="Копировать лог диагностики">
-                                <FontIcon x:Name="CopyConsoleIcon" Glyph="&#xE8C8;" FontSize="12.5" />
+                            <Button Grid.Column="2" x:Name="CopyConsoleButton" Click="CopyConsoleButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="28" MinHeight="28" Width="28" Padding="0" ToolTipService.ToolTip="Копировать лог диагностики" AutomationProperties.Name="Копировать лог диагностики">
+                                <FontIcon x:Name="CopyConsoleIcon" Glyph="&#xE8C8;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                             </Button>
                         </Grid>
 
@@ -273,7 +277,7 @@
 
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="16 ПРОВЕРОК СИСТЕМЫ FLOWSEAL v2.0" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" x:Name="SystemDiagSummaryText" Text="Нажмите «Запустить проверку»" FontSize="11.5" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" x:Name="SystemDiagSummaryText" Text="Нажмите «Запустить проверку»" FontSize="11.5" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                 </Grid>
 
                 <!-- Grouped Single Bordered Container with Hairline Dividers (Anti-Gigantism Law 2) -->
@@ -348,7 +352,8 @@
                 </Border>
 
                 <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Background="{ThemeResource ConsoleBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" Padding="8">
-                    <TextBox x:Name="SystemDiagnosticsLogTextBox" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Background="Transparent" BorderThickness="0" Foreground="{ThemeResource ConsoleForegroundBrush}" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    <TextBox x:Name="SystemDiagnosticsLogTextBox" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Background="Transparent" BorderThickness="0" Foreground="{ThemeResource ConsoleForegroundBrush}" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Журнал диагностики" />
                 </Border>
             </Grid>
         </Grid>

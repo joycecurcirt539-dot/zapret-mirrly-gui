@@ -3,8 +3,11 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.System;
 using ZapretMirrlyGUI.Services;
 
 namespace ZapretMirrlyGUI;
@@ -201,7 +204,28 @@ public sealed partial class TrayWindow : Window
         AppWindow.Show();
         SetForegroundWindow(hWnd);
 
-        AnimationHelper.AnimateElementEntrance(activePanel, 0, 8, scaleFrom: 0.985, durationMs: 160);
+        if (AccessibilityService.AreAnimationsEnabled())
+        {
+            AnimationHelper.AnimateElementEntrance(activePanel, 0, 8, scaleFrom: 0.985, durationMs: 160);
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            Control? initialFocus = isMenuMode
+                ? MenuOpenAppButton
+                : (UpdateBadgeButton.Visibility == Visibility.Visible ? UpdateBadgeButton : PowerButton);
+            initialFocus?.Focus(FocusState.Programmatic);
+        });
+    }
+
+    private void TrayContentRoot_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape && !_isFlyoutOpen)
+        {
+            e.Handled = true;
+            AppWindow.Hide();
+            _autoPingTimer.Stop();
+        }
     }
 
     private void UpdateUiState()
@@ -283,6 +307,13 @@ public sealed partial class TrayWindow : Window
 
         var activePreset = SettingsManager.Instance.LastSelectedPreset;
         ActivePresetNameText.Text = string.IsNullOrEmpty(activePreset) ? "general.bat" : activePreset;
+
+        AutomationProperties.SetName(PowerButton, $"{LocalizationService.T("DPI обход", "DPI Bypass")}: {TrayDpiStateText.Text}");
+        AutomationProperties.SetName(TgPowerButton, $"Telegram: {TrayTgStateText.Text}");
+        AutomationProperties.SetName(PresetPickerButton, $"{LocalizationService.T("Активный пресет", "Active preset")}: {ActivePresetNameText.Text}");
+        AutomationProperties.SetName(ToggleAllButton, ToggleAllTextBlock.Text);
+        AutomationProperties.SetName(MenuToggleAllButton, MenuToggleAllText.Text);
+        AutomationProperties.SetName(WidgetConnectTelegramButton, LocalizationService.T("Подключить Telegram к прокси", "Connect Telegram to proxy"));
     }
 
     public void UpdateTrayUpdateStatus()

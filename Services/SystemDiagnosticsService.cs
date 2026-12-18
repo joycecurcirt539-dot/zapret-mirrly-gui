@@ -295,6 +295,24 @@ public static class SystemDiagnosticsService
                 conflictDetailText));
             logs.Add(conflictStatus == SystemCheckStatus.Pass ? "[PASS] No WinDivert conflicts detected." : $"[FAIL] {conflictDetailText}");
 
+            var uwpReport = UnigramLoopbackService.Inspect();
+            if (uwpReport.HasUnigram)
+            {
+                bool uwpOk = uwpReport.AllExempt;
+                string blockedNames = string.Join(", ", uwpReport.Packages.Where(p => !p.Exempt).Select(p => p.PackageFamily));
+                checks.Add(new SystemCheckItem(
+                    "unigram_loopback",
+                    LocalizationService.T("Пакет Unigram (UWP)", "Unigram package (UWP)"),
+                    uwpOk ? SystemCheckStatus.Pass : SystemCheckStatus.Warn,
+                    uwpOk ? LocalizationService.T("Доступ разрешён", "Loopback OK") : LocalizationService.T("Заблокирован AppContainer", "Blocked by AppContainer"),
+                    uwpOk
+                        ? LocalizationService.T($"Исключение AppContainer LoopbackExempt активно для Unigram ({uwpReport.Packages.Count}).", $"Windows AppContainer LoopbackExempt active for Unigram ({uwpReport.Packages.Count}).")
+                        : LocalizationService.T($"Windows AppContainer блокирует локальный прокси для Unigram ({blockedNames}). Нажмите «Устранить конфликты и драйвер».", $"Windows AppContainer blocks local proxy for Unigram ({blockedNames}). Click Fix Conflicts below.")));
+                logs.Add(uwpOk
+                    ? $"[PASS] Unigram UWP LoopbackExempt enabled ({uwpReport.Packages.Count})."
+                    : $"[WARN] Unigram UWP blocked by AppContainer: {blockedNames}");
+            }
+
             return (checks, logs);
         });
     }
@@ -341,6 +359,14 @@ public static class SystemDiagnosticsService
                         logs.Add($"[FIX] Драйвер '{wd}' выгружен.");
                     }
                 }
+            }
+
+            // Grant AppContainer loopback exemption if Unigram UWP is installed and blocked
+            var uwpReport = UnigramLoopbackService.Inspect();
+            if (uwpReport.NeedsExemption)
+            {
+                bool fixedUwp = UnigramLoopbackService.EnsureLoopbackExempt(out var uwpDetail);
+                logs.Add(fixedUwp ? $"[FIX] {uwpDetail}" : $"[WARN] {uwpDetail}");
             }
 
             if (logs.Count == 0)

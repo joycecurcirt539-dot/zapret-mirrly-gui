@@ -67,7 +67,7 @@ public sealed partial class TgWsProxyPage : Page
 
     private void SyncStatusPulse()
     {
-        if (ViewModel.IsRunning && IsLoaded)
+        if (ViewModel.IsRunning && IsLoaded && AccessibilityService.AreAnimationsEnabled())
         {
             _pulseStoryboard ??= AnimationHelper.CreateStatusPulseStoryboard(StatusBadgeBox);
             _pulseStoryboard.Begin();
@@ -125,12 +125,16 @@ public sealed partial class TgWsProxyPage : Page
     {
         ViewModel.CopyProxyLinkCommand.Execute(null);
         AnimationHelper.FlashCopyConfirmationAsync(CopyLinkIcon, "\uE71B");
+        AccessibilityService.Announce(CopyLinkButton, LocalizationService.T("Ссылка скопирована", "Link copied"));
     }
 
     private void CopyLogButton_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.CopyLogCommand.Execute(null);
         if (!string.IsNullOrEmpty(ViewModel.LaunchLogText))
+        {
             AnimationHelper.FlashCopyConfirmationAsync(CopyLogIcon);
+            AccessibilityService.Announce(CopyLogButton, LocalizationService.T("Журнал скопирован", "Log copied"));
+        }
     }
 }

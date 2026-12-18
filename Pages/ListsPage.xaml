@@ -99,12 +99,13 @@
                              Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource MirrlyTextBoxStyle}"
                              Width="200"
-                             PlaceholderText="Поиск домена или IP..." />
-                    <Button x:Name="FindNextButton" Click="FindNextButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Перейти к первому совпадению">
-                        <FontIcon Glyph="&#xE721;" FontSize="12.5" />
+                             PlaceholderText="Поиск домена или IP..."
+                             AutomationProperties.Name="Поиск по списку" />
+                    <Button x:Name="FindNextButton" Click="FindNextButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Перейти к первому совпадению" AutomationProperties.Name="Перейти к первому совпадению">
+                        <FontIcon Glyph="&#xE721;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
-                    <Button Command="{x:Bind ViewModel.OpenListsFolderCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Открыть папку lists">
-                        <FontIcon Glyph="&#xE8B7;" FontSize="12.5" />
+                    <Button x:Name="OpenListsDirButton" Command="{x:Bind ViewModel.OpenListsFolderCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Открыть папку lists" AutomationProperties.Name="Открыть папку lists">
+                        <FontIcon Glyph="&#xE8B7;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -121,7 +122,8 @@
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
                          Background="Transparent"
-                         BorderThickness="0">
+                         BorderThickness="0"
+                         AutomationProperties.Name="Редактор списка доменов и IP">
                     <TextBox.KeyboardAccelerators>
                         <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked" />
                     </TextBox.KeyboardAccelerators>
@@ -131,7 +133,7 @@
             <!-- Footer Bar -->
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <TextBlock x:Name="ListSaveStatusTextBlock" Text="{x:Bind ViewModel.StatusInfo, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" Foreground="{ThemeResource BrandAccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ListSaveStatusTextBlock" Text="{x:Bind ViewModel.StatusInfo, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" Foreground="{ThemeResource BrandAccentBrush}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     <TextBlock Text="{x:Bind ViewModel.SearchMatchInfo, Mode=OneWay}" Style="{StaticResource MirrlyTextSmallStyle}" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
                 </StackPanel>
 

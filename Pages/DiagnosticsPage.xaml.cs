@@ -773,6 +773,7 @@ public sealed partial class DiagnosticsPage : Page
         dataPackage.SetText(fullLog);
         Clipboard.SetContent(dataPackage);
         AnimationHelper.FlashCopyConfirmationAsync(CopyConsoleIcon);
+        AccessibilityService.Announce(CopyConsoleButton, LocalizationService.T("Журнал диагностики скопирован.", "Diagnostics log copied."));
     }
 
     private void ApplyBestNowButton_Click(object sender, RoutedEventArgs e)
@@ -864,6 +865,7 @@ public sealed partial class DiagnosticsPage : Page
                 $"Passed: {pass}  •  Warnings: {warn}  •  Errors: {fail}");
             SystemDiagnosticsLogTextBox.Text += string.Join(Environment.NewLine, logs)
                 + LocalizationService.T("\n\nСистемная диагностика завершена.\n", "\n\nSystem diagnostics finished.\n");
+            AccessibilityService.Announce(SystemDiagSummaryText, SystemDiagSummaryText.Text);
         }
         finally
         {

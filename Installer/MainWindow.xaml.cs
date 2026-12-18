@@ -6,11 +6,14 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace ZapretMirrlyGUI.Setup;
 
@@ -25,6 +28,7 @@ public partial class MainWindow : Window
     private enum ScreenMode { Welcome, Unsupported, Progress, Done, Uninstall }
 
     private readonly bool _isPreview;
+    private readonly string? _uninstallTargetDir;
     private ScreenMode _mode;
     private bool _ru;
     private bool _installSucceeded = false;
@@ -48,7 +52,9 @@ public partial class MainWindow : Window
             try { DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int)); } catch { }
         };
 
-        string defaultDir = InstallEngine.TryGetExistingInstallDirectory() ?? InstallEngine.GetDefaultInstallDirectory();
+        string? existingDir = InstallEngine.TryGetExistingInstallDirectory();
+        string defaultDir = existingDir ?? InstallEngine.GetDefaultInstallDirectory();
+        _uninstallTargetDir = existingDir;
         InstallPathBox.Text = defaultDir;
 
         if (!string.IsNullOrWhiteSpace(previewView))
@@ -78,7 +84,7 @@ public partial class MainWindow : Window
         }
         else if (startInUninstall)
         {
-            UninstallPathText.Text = defaultDir;
+            UninstallPathText.Text = existingDir ?? "";
             SwitchMode(ScreenMode.Uninstall);
         }
         else if (!_report.IsOsSupported)
@@ -126,6 +132,33 @@ public partial class MainWindow : Window
         DoneView.Visibility = mode == ScreenMode.Done ? Visibility.Visible : Visibility.Collapsed;
         UninstallView.Visibility = mode == ScreenMode.Uninstall ? Visibility.Visible : Visibility.Collapsed;
         RefreshButtonsAndStatus();
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            switch (mode)
+            {
+                case ScreenMode.Progress:
+                    if (SecondaryFooterButton.IsEnabled && SecondaryFooterButton.Visibility == Visibility.Visible)
+                        SecondaryFooterButton.Focus();
+                    break;
+                case ScreenMode.Done:
+                    RaiseLiveRegionChanged(DoneTitleText);
+                    PrimaryFooterButton.Focus();
+                    break;
+                case ScreenMode.Unsupported:
+                    PrimaryFooterButton.Focus();
+                    break;
+                case ScreenMode.Uninstall:
+                    RemoveUserDataCheck.Focus();
+                    break;
+            }
+        }), DispatcherPriority.Loaded);
+    }
+
+    private static void RaiseLiveRegionChanged(UIElement? element)
+    {
+        if (element == null) return;
+        UIElementAutomationPeer.FromElement(element)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void ApplyLocalization()
@@ -146,6 +179,15 @@ public partial class MainWindow : Window
 
         InstallPathHeader.Text = _ru ? "ПАПКА УСТАНОВКИ" : "INSTALL FOLDER";
         BrowseButtonText.Text = _ru ? "Обзор..." : "Browse...";
+
+        AutomationProperties.SetName(LangSwitchButton, _ru
+            ? "Переключить язык интерфейса на английский (RU/EN)"
+            : "Switch interface language to Russian (RU/EN)");
+        AutomationProperties.SetName(MinimizeButton, _ru ? "Свернуть" : "Minimize");
+        AutomationProperties.SetName(CloseButton, _ru ? "Закрыть" : "Close");
+        AutomationProperties.SetName(InstallPathBox, _ru ? "Папка установки" : "Install folder");
+        AutomationProperties.SetName(BrowsePathButton, _ru ? "Выбрать папку установки" : "Browse install folder");
+        AutomationProperties.SetName(InstallProgressBar, _ru ? "Прогресс установки" : "Installation progress");
         OptionsHeader.Text = _ru ? "ПАРАМЕТРЫ" : "OPTIONS";
         InstallVcCheck.Content = _ru ? "Установить VC++ x64 при отсутствии" : "Install VC++ x64 if missing";
         DesktopShortcutCheck.Content = _ru ? "Создать ярлык на Рабочем столе" : "Create Desktop shortcut";
@@ -157,13 +199,23 @@ public partial class MainWindow : Window
             ? $"Обнаружено: Windows {_report.OsMajor}.{_report.OsMinor} (сборка {_report.OsBuild}), x64: {(_report.Is64BitOs ? "Да" : "Нет")}"
             : $"Detected: Windows {_report.OsMajor}.{_report.OsMinor} (build {_report.OsBuild}), x64: {(_report.Is64BitOs ? "Yes" : "No")}";
         UnsupportedReasonText.Text = _ru
-            ? "Zapret Mirrly GUI v2.1.1 требует Windows 10 версии 1809 (сборка 17763) или выше (64-bit x64), либо Windows 11 x64. Компоненты WinUI 3, .NET 10, Mirrlyengine V6 и winws2.exe не могут работать на Windows 7 / 8 / 8.1 и 32-разрядных системах."
-            : "Zapret Mirrly GUI v2.1.1 requires Windows 10 1809 (build 17763) or later (64-bit x64), or Windows 11 x64. WinUI 3, .NET 10, Mirrlyengine V6, and winws2.exe cannot run on Windows 7 / 8 / 8.1 or 32-bit OS.";
+            ? "Zapret Mirrly GUI v2.1.2 требует Windows 10 версии 1809 (сборка 17763) или выше (64-bit x64), либо Windows 11 x64. Компоненты WinUI 3, .NET 10, Mirrlyengine V6 и winws2.exe не могут работать на Windows 7 / 8 / 8.1 и 32-разрядных системах."
+            : "Zapret Mirrly GUI v2.1.2 requires Windows 10 1809 (build 17763) or later (64-bit x64), or Windows 11 x64. WinUI 3, .NET 10, Mirrlyengine V6, and winws2.exe cannot run on Windows 7 / 8 / 8.1 or 32-bit OS.";
 
         UninstallTitleText.Text = _ru ? "Удаление Zapret Mirrly GUI" : "Uninstall Zapret Mirrly GUI";
         UninstallDescText.Text = _ru
             ? "Установщик остановит службу zapret, выгрузит драйвер WinDivert, очистит %ProgramData%\\ZapretMirrlyGUI, удалит ярлыки и файлы приложения."
             : "Setup will stop the zapret service, unload WinDivert, clean %ProgramData%\\ZapretMirrlyGUI, and remove shortcuts and application files.";
+        if (!_isPreview && _mode == ScreenMode.Uninstall && string.IsNullOrWhiteSpace(_uninstallTargetDir))
+        {
+            UninstallPathText.Text = _ru
+                ? "Установленный каталог не найден или защищён от удаления."
+                : "Installed directory was not found or is protected from removal.";
+        }
+        else if (!_isPreview && _mode == ScreenMode.Uninstall && !string.IsNullOrWhiteSpace(_uninstallTargetDir))
+        {
+            UninstallPathText.Text = _uninstallTargetDir;
+        }
         RemoveUserDataCheck.Content = _ru
             ? "Также удалить пользовательские настройки и списки доменов (%LocalAppData%)"
             : "Also remove user settings and custom domain lists (%LocalAppData%)";
@@ -261,6 +313,8 @@ public partial class MainWindow : Window
                 PrimaryFooterButtonText.Text = _ru ? "Установить" : "Install";
                 PrimaryFooterButton.Style = (Style)Application.Current.Resources["BrassPrimaryButtonStyle"];
                 PrimaryFooterButton.IsEnabled = ValidateCurrentPath();
+                AutomationProperties.SetName(SecondaryFooterButton, SecondaryFooterButtonText.Text);
+                AutomationProperties.SetName(PrimaryFooterButton, PrimaryFooterButtonText.Text);
                 break;
 
             case ScreenMode.Unsupported:
@@ -269,12 +323,14 @@ public partial class MainWindow : Window
                 PrimaryFooterButtonText.Text = _ru ? "Закрыть" : "Close";
                 PrimaryFooterButton.Style = (Style)Application.Current.Resources["SecondaryButtonStyle"];
                 PrimaryFooterButton.IsEnabled = true;
+                AutomationProperties.SetName(PrimaryFooterButton, PrimaryFooterButtonText.Text);
                 break;
 
             case ScreenMode.Progress:
                 SecondaryFooterButton.Visibility = Visibility.Visible;
                 SecondaryFooterButtonText.Text = _ru ? "Отмена" : "Cancel";
                 PrimaryFooterButton.Visibility = Visibility.Collapsed;
+                AutomationProperties.SetName(SecondaryFooterButton, SecondaryFooterButtonText.Text);
                 break;
 
             case ScreenMode.Done:
@@ -284,6 +340,7 @@ public partial class MainWindow : Window
                 PrimaryFooterButton.Style = (Style)Application.Current.Resources["BrassPrimaryButtonStyle"];
                 PrimaryFooterButton.IsEnabled = true;
                 LaunchAfterFinishCheck.Visibility = _installSucceeded && !_uninstalledDone ? Visibility.Visible : Visibility.Collapsed;
+                AutomationProperties.SetName(PrimaryFooterButton, PrimaryFooterButtonText.Text);
                 break;
 
             case ScreenMode.Uninstall:
@@ -292,7 +349,12 @@ public partial class MainWindow : Window
                 PrimaryFooterButton.Visibility = Visibility.Visible;
                 PrimaryFooterButtonText.Text = _ru ? "Удалить" : "Uninstall";
                 PrimaryFooterButton.Style = (Style)Application.Current.Resources["DangerButtonStyle"];
-                PrimaryFooterButton.IsEnabled = true;
+                PrimaryFooterButton.IsEnabled = _isPreview ||
+                    (!string.IsNullOrWhiteSpace(_uninstallTargetDir) &&
+                     SystemChecks.ValidateInstallPath(_uninstallTargetDir!, _ru).IsValid &&
+                     Directory.Exists(_uninstallTargetDir));
+                AutomationProperties.SetName(SecondaryFooterButton, SecondaryFooterButtonText.Text);
+                AutomationProperties.SetName(PrimaryFooterButton, PrimaryFooterButtonText.Text);
                 break;
         }
     }
@@ -301,6 +363,19 @@ public partial class MainWindow : Window
     {
         if (e.ChangedButton == MouseButton.Left)
             DragMove();
+    }
+
+    private void Window_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        if (_mode == ScreenMode.Progress)
+        {
+            if (SecondaryFooterButton.IsEnabled)
+                _cts?.Cancel();
+            return;
+        }
+        Close();
     }
 
     private void LangSwitchButton_Click(object sender, RoutedEventArgs e)
@@ -332,7 +407,14 @@ public partial class MainWindow : Window
         };
         if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK && !string.IsNullOrWhiteSpace(dlg.SelectedPath))
         {
-            InstallPathBox.Text = dlg.SelectedPath;
+            string chosen = dlg.SelectedPath.TrimEnd('\\', '/');
+            string leaf = Path.GetFileName(chosen);
+            if (!leaf.Equals("Zapret Mirrly GUI", StringComparison.OrdinalIgnoreCase) &&
+                !leaf.Equals("ZapretMirrlyGUI", StringComparison.OrdinalIgnoreCase))
+            {
+                chosen = Path.Combine(chosen, "Zapret Mirrly GUI");
+            }
+            InstallPathBox.Text = chosen;
         }
     }
 
@@ -393,9 +475,12 @@ public partial class MainWindow : Window
 
             var progress = new Progress<(string Status, double Progress)>(p =>
             {
+                bool changed = ProgressStatusText.Text != p.Status;
                 ProgressStatusText.Text = p.Status;
                 InstallProgressBar.Value = p.Progress;
                 ProgressPercentText.Text = $"{p.Progress:0}%";
+                if (changed)
+                    RaiseLiveRegionChanged(ProgressStatusText);
             });
 
             var (ok, msg) = await InstallEngine.InstallAsync(
@@ -429,13 +514,16 @@ public partial class MainWindow : Window
 
             var progress = new Progress<(string Status, double Progress)>(p =>
             {
+                bool changed = ProgressStatusText.Text != p.Status;
                 ProgressStatusText.Text = p.Status;
                 InstallProgressBar.Value = p.Progress;
                 ProgressPercentText.Text = $"{p.Progress:0}%";
+                if (changed)
+                    RaiseLiveRegionChanged(ProgressStatusText);
             });
 
             var (ok, msg) = await InstallEngine.UninstallAsync(
-                UninstallPathText.Text,
+                _uninstallTargetDir ?? "",
                 removeUserData: RemoveUserDataCheck.IsChecked == true,
                 ru: _ru,
                 progress);

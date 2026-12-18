@@ -4,6 +4,22 @@
 
 ---
 
+## [v2.1.2] — 2026-12-18
+### Безопасность установщика, совместимость с Unigram UWP и доступность интерфейса
+
+* **Безопасность установщика и деинсталлятора (`ZapretMirrlyGUI-Setup.exe`)**:
+  * В `Installer\SystemChecks.cs` добавлена проверка целевого пути установки и удаления с использованием `SHGetKnownFolderPath`: блокируются системные каталоги, корень диска и профиля, пользовательские папки (`Downloads`, `Desktop`, `Documents` и др.), их родительские каталоги и точки повторного анализа (`ReparsePoint`).
+  * В диалоге выбора папки (`Installer\MainWindow.xaml.cs`) при выборе защищённой папки автоматически добавляется подпапка `\Zapret Mirrly GUI`.
+  * В `Installer\InstallEngine.cs` при установке записывается манифест `.zapret-mirrly-install-manifest.txt`; удаление теперь удаляет только файлы из манифеста и встроенного `payload.zip` и только пустые подкаталоги (без `rmdir /s /q`), а кнопка удаления и тихий деинсталлятор блокируются, если каталог не существует или не проходит проверку безопасности.
+* **Совместимость с Unigram UWP (AppContainer) и Dual-Stack IPv6**:
+  * Обновлена нативная библиотека `Assets\mirrlyengine.dll` с поддержкой локального IPv6-слушателя Dual-Stack `[::1]`.
+  * Добавлены `Services\UnigramLoopbackCore.cs` и `Services\UnigramLoopbackService.cs`: при установке, запуске TG WS Proxy и через автоисправление в диагностике автоматически выдаётся исключение `LoopbackExempt` (`FirewallAPI.dll`) для пакетов Unigram из `AppModel\Repository\Families`.
+* **Инклюзивная доступность (NVDA / Narrator, клавиатура и снижение движения)**:
+  * Добавлен сервис `Services\AccessibilityService.cs` (отслеживание `UISettings.AnimationsEnabled` и UI Automation уведомления `RaiseNotificationEvent`).
+  * На всех страницах, в главном окне, окне трея и установщике добавлены `AutomationProperties.Name`, закрытие по `Escape`, восстановление фокуса и режим без анимаций.
+
+---
+
 ## [v2.1.1] — 2026-12-17
 ### Монохромная иконка в трее и исправление статуса прокси в HUD
 
