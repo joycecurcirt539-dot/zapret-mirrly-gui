@@ -20,8 +20,12 @@ public static class ZapretService
     private const string ExpectedHostsSha256 = "F0AD6AF666C8642003E2C5F4F9B181E99BE95DCF15693572ECCEE4D39A3A86C0";
 
     private static Process? _runningProcess;
+    private static string _activePreset = "";
+    private static string? _activeGameFilterMode;
     private static readonly Queue<string> _logHistory = new();
     private const int MaxLogHistory = 2000;
+
+    public sealed record ListApplyResult(bool LocalRestarted, bool ServiceSynced, bool ServiceRestarted, string? Error);
 
     public static event Action<string>? OnLogReceived;
     public static event Action<bool>? OnStatusChanged;
@@ -177,7 +181,11 @@ public static class ZapretService
         System.Threading.Thread.Sleep(200);
 
         PresetManager.EnsureUserListsExist();
+        ListFileHelper.RepairAllListsInDirectory(FindListsDirectory());
         EnableTcpTimestamps();
+
+        _activePreset = batchFilename;
+        _activeGameFilterMode = gameFilterMode;
 
         var root = FindZapretRoot();
         var winwsPath = GetWinwsExecutablePath(root);
@@ -244,6 +252,8 @@ public static class ZapretService
         }
 
         KillAllWinwsProcesses();
+        _activePreset = "";
+        _activeGameFilterMode = null;
     }
 
     public static void KillAllWinwsProcesses()
@@ -322,6 +332,7 @@ public static class ZapretService
 
         EnableTcpTimestamps();
         PresetManager.EnsureUserListsExist();
+        ListFileHelper.RepairAllListsInDirectory(FindListsDirectory());
 
         if (!ServiceStagingManager.PrepareAndVerifyServiceDirectory(out var serviceRoot, out var stageError))
         {
@@ -477,7 +488,7 @@ public static class ZapretService
         {
             Timeout = timeout
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.1.2");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ZapretMirrlyGUI/2.1.3");
         return client;
     }
 
@@ -570,11 +581,15 @@ public static class ZapretService
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(ipsetFile)!);
-                await File.WriteAllTextAsync(ipsetFile, content, Encoding.UTF8);
+                ListFileHelper.WriteNormalizedText(ipsetFile, content);
 
                 if (File.Exists(backupFile)) File.Delete(backupFile);
                 File.Copy(ipsetFile, backupFile);
-                ServiceStagingManager.SyncListsIfServiceInstalled();
+                var applyRes = ApplyListChangesToActiveBypass();
+                if (!string.IsNullOrEmpty(applyRes.Error))
+                {
+                    Log($"[SERVICE WARNING] ipset-all.txt сохранён, но возникла ошибка применения: {applyRes.Error}");
+                }
 
                 Log("[SERVICE] Список ipset-all.txt успешно проверен (SHA-256) и обновлен.");
                 return true;
@@ -585,7 +600,8 @@ public static class ZapretService
                 if (File.Exists(backupFile))
                 {
                     File.Copy(backupFile, ipsetFile, overwrite: true);
-                    ServiceStagingManager.SyncListsIfServiceInstalled();
+                    ListFileHelper.RepairFileIfCorrupted(ipsetFile);
+                    ApplyListChangesToActiveBypass();
                     return true;
                 }
                 return false;
@@ -597,11 +613,98 @@ public static class ZapretService
             if (File.Exists(backupFile))
             {
                 File.Copy(backupFile, ipsetFile, overwrite: true);
-                ServiceStagingManager.SyncListsIfServiceInstalled();
+                ListFileHelper.RepairFileIfCorrupted(ipsetFile);
+                ApplyListChangesToActiveBypass();
                 return true;
             }
             return false;
         }
+    }
+
+    public static ListApplyResult ApplyListChangesToActiveBypass()
+    {
+        bool localRunning = IsRunning;
+        bool serviceInstalled = IsServiceInstalled();
+        bool serviceRunning = serviceInstalled &&
+                              string.Equals(GetServiceStatus(), "RUNNING", StringComparison.OrdinalIgnoreCase);
+
+        bool serviceSynced = false;
+        bool serviceRestarted = false;
+        bool localRestarted = false;
+        string? error = null;
+
+        if (serviceInstalled)
+        {
+            serviceSynced = ServiceStagingManager.SyncListsIfServiceInstalled(out var syncErr);
+            if (!serviceSynced)
+            {
+                error = syncErr ?? LocalizationService.T("Не удалось синхронизировать списки со службой.", "Failed to sync lists to service.");
+                Log($"[SERVICE ERROR] {error}");
+            }
+            else if (serviceRunning)
+            {
+                bool stopped = Win32ServiceManager.StopWin32Service("zapret");
+                if (!stopped)
+                {
+                    ExecuteCommand("sc.exe", "stop zapret");
+                }
+
+                for (int i = 0; i < 25; i++)
+                {
+                    var st = GetServiceStatus();
+                    if (!string.Equals(st, "RUNNING", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(st, "STOP_PENDING", StringComparison.OrdinalIgnoreCase))
+                    {
+                        break;
+                    }
+                    System.Threading.Thread.Sleep(200);
+                }
+
+                bool started = Win32ServiceManager.StartWin32Service("zapret");
+                if (!started)
+                {
+                    var scRes = ExecuteCommand("sc.exe", "start zapret");
+                    started = !scRes.Contains("[ERROR]", StringComparison.OrdinalIgnoreCase) &&
+                              !scRes.Contains("FAILED", StringComparison.OrdinalIgnoreCase);
+                }
+
+                if (started)
+                {
+                    serviceRestarted = true;
+                    Log("[SERVICE] Списки синхронизированы, служба zapret перезапущена.");
+                }
+                else
+                {
+                    error = LocalizationService.T("Не удалось перезапустить службу zapret.", "Failed to restart zapret service.");
+                    Log($"[SERVICE ERROR] {error}");
+                }
+            }
+        }
+
+        if (localRunning)
+        {
+            string presetToRestart = !string.IsNullOrWhiteSpace(_activePreset)
+                ? _activePreset
+                : (!string.IsNullOrWhiteSpace(SettingsManager.Instance.LastSelectedPreset)
+                    ? SettingsManager.Instance.LastSelectedPreset
+                    : "general.bat");
+            string modeToRestart = !string.IsNullOrWhiteSpace(_activeGameFilterMode)
+                ? _activeGameFilterMode
+                : PresetManager.GetGameFilterConfig().Mode;
+
+            StartBypass(presetToRestart, modeToRestart);
+            localRestarted = IsRunning;
+            if (localRestarted)
+            {
+                Log($"[SERVICE] Списки обновлены, процесс winws2.exe перезапущен ({presetToRestart}).");
+            }
+            else if (error == null)
+            {
+                error = LocalizationService.T("Не удалось перезапустить winws2.exe после сохранения списков.", "Failed to restart winws2.exe after saving lists.");
+            }
+        }
+
+        return new ListApplyResult(localRestarted, serviceSynced, serviceRestarted, error);
     }
 
     public static async Task<(bool NeedsUpdate, string CurrentStatus, string? DownloadedContent)> CheckHostsStatusAsync()

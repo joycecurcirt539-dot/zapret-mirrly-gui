@@ -32,11 +32,27 @@ public sealed partial class ListsPage : Page
 {
     public ListsViewModel ViewModel { get; } = new();
     private bool _isFirstLoad = true;
+    private bool _isSaving = false;
 
     public ListsPage()
     {
         InitializeComponent();
         Loaded += ListsPage_Loaded;
+        AssetsExtractor.ListsUpdatedExternally += OnListsUpdatedExternally;
+    }
+
+    private void OnListsUpdatedExternally()
+    {
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (!ViewModel.HasAnyModified)
+                ViewModel.ReloadFromDisk();
+        });
+    }
+
+    public void ReloadListsAfterMigration()
+    {
+        ViewModel.ReloadFromDisk();
     }
 
     private void ListsPage_Loaded(object sender, RoutedEventArgs e)
@@ -54,7 +70,7 @@ public sealed partial class ListsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        if (!ViewModel.IsModified)
+        if (!ViewModel.HasAnyModified)
             ViewModel.ReloadFromDisk();
     }
 
@@ -66,25 +82,80 @@ public sealed partial class ListsPage : Page
         args.Handled = true;
     }
 
-    private void SaveAndFlash()
+    private async void SaveAndFlash()
     {
-        ViewModel.SaveCurrentFileCommand.Execute(null);
-        string bannerMsg = LocalizationService.T($"Файл {ViewModel.ActiveFileName} сохранён", $"File {ViewModel.ActiveFileName} saved");
-        AnimationHelper.ShowInlineBannerAsync(
-            ListsInlineBanner,
-            ListsInlineLabel,
-            bannerMsg,
-            isError: false);
-        AccessibilityService.Announce(SaveChangesButton, bannerMsg);
+        if (_isSaving) return;
+        _isSaving = true;
+        SaveChangesButton.IsEnabled = false;
+        try
+        {
+            var (success, _, bannerMsg) = await ViewModel.SaveAndApplyAsync();
+            AnimationHelper.ShowInlineBannerAsync(
+                ListsInlineBanner,
+                ListsInlineLabel,
+                bannerMsg,
+                isError: !success);
+            AccessibilityService.Announce(SaveChangesButton, bannerMsg);
+        }
+        finally
+        {
+            SaveChangesButton.IsEnabled = true;
+            _isSaving = false;
+        }
     }
 
     private void FindNextButton_Click(object sender, RoutedEventArgs e)
     {
-        int idx = ViewModel.FindFirstMatchIndex(out int len);
+        if (ViewModel.IsLargeListMode)
+        {
+            if (ViewModel.DisplayedLargeRows.Count > 0)
+            {
+                var first = ViewModel.DisplayedLargeRows[0];
+                LargeListView.SelectedItem = first;
+                LargeListView.ScrollIntoView(first);
+                LargeListView.Focus(FocusState.Programmatic);
+            }
+            return;
+        }
+
+        int startFrom = ListEditorTextBox.SelectionStart + ListEditorTextBox.SelectionLength;
+        int idx = ViewModel.FindMatchIndex(startFrom, out int len);
         if (idx >= 0 && len > 0)
         {
             ListEditorTextBox.Focus(FocusState.Programmatic);
             ListEditorTextBox.Select(idx, len);
+        }
+    }
+
+    private void QuickAddEntryButton_Click(object sender, RoutedEventArgs e) => AddLargeListEntryFromBox();
+
+    private void QuickAddEntryTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            AddLargeListEntryFromBox();
+        }
+    }
+
+    private void AddLargeListEntryFromBox()
+    {
+        var addedRow = ViewModel.AddLargeListEntries(QuickAddEntryTextBox.Text);
+        if (addedRow == null) return;
+
+        QuickAddEntryTextBox.Text = "";
+        LargeListView.SelectedItem = addedRow;
+        LargeListView.ScrollIntoView(addedRow);
+        AccessibilityService.Announce(
+            QuickAddEntryButton,
+            LocalizationService.T("Запись добавлена в список", "Entry added to list"));
+    }
+
+    private void DeleteLargeListRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is int sourceIndex)
+        {
+            ViewModel.DeleteLargeListRow(sourceIndex);
         }
     }
 }

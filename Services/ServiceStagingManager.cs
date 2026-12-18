@@ -315,10 +315,16 @@ public static class ServiceStagingManager
 
     public static void SyncListsIfServiceInstalled()
     {
+        _ = SyncListsIfServiceInstalled(out _);
+    }
+
+    public static bool SyncListsIfServiceInstalled(out string? error)
+    {
+        error = null;
         try
         {
-            if (!ZapretService.IsServiceInstalled()) return;
-            if (!Directory.Exists(ServiceRoot)) return;
+            if (!ZapretService.IsServiceInstalled()) return true;
+            if (!Directory.Exists(ServiceRoot)) return true;
 
             var listsDir = Path.Combine(ServiceRoot, "lists");
             AssertNotReparsePoint(BaseDir);
@@ -328,8 +334,13 @@ public static class ServiceStagingManager
             Directory.CreateDirectory(listsDir);
             ApplyHardenedDirectoryAcl(listsDir);
             CopyVerifiedListsInternal(listsDir);
+            return true;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
     }
 
     public static void CleanupServiceDirectory()
@@ -359,6 +370,7 @@ public static class ServiceStagingManager
 
                 var destFile = Path.Combine(targetListsDir, fileName);
                 AssertNotReparsePoint(destFile);
+                ListFileHelper.RepairFileIfCorrupted(srcFile);
                 File.Copy(srcFile, destFile, overwrite: true);
                 ApplyHardenedFileAcl(destFile);
             }

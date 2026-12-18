@@ -101,7 +101,7 @@
                                     <FontIcon x:Name="UpdateTooltipIcon" Glyph="&#xE930;" FontSize="13" Foreground="{ThemeResource StatusSuccessBrush}" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="UpdateTooltipTitle" Text="Приложение актуально" FontWeight="SemiBold" FontSize="12.5" Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <TextBlock x:Name="UpdateTooltipDesc" Text="Установлена последняя версия Zapret Mirrly GUI (v2.1.2)." FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="220"/>
+                                <TextBlock x:Name="UpdateTooltipDesc" Text="Установлена последняя версия Zapret Mirrly GUI (v2.1.3)." FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="220"/>
                             </StackPanel>
                         </ToolTip>
                     </ToolTipService.ToolTip>
@@ -215,8 +215,8 @@
                     <!-- Header -->
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock x:Name="UpdateModalTitleText" Text="Что нового в v2.1.2" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
-                            <TextBlock x:Name="UpdateTagNameText" Text="Версия 2.1.2" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="UpdateModalTitleText" Text="Что нового в v2.1.3" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                            <TextBlock x:Name="UpdateTagNameText" Text="Версия 2.1.3" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -253,6 +253,117 @@
                             <TextBlock x:Name="CloseUpdateOverlayButtonText" Text="Закрыть" FontSize="12.5" />
                         </Button>
                     </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Upgrade Lists Migration Overlay -->
+        <Grid x:Name="ListsMigrationOverlay" Visibility="Collapsed" Opacity="0" Background="{ThemeResource OverlayBackdropBrush}" Canvas.ZIndex="1010" KeyDown="ListsMigrationOverlay_KeyDown" AutomationProperties.Name="Выбор списков после обновления">
+            <Grid.Resources>
+                <Storyboard x:Name="ShowListsMigrationStoryboard">
+                    <DoubleAnimation Storyboard.TargetName="ListsMigrationOverlay" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.18">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="ListsMigrationCardScale" Storyboard.TargetProperty="ScaleX" To="1.0" Duration="0:0:0.20">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="ListsMigrationCardScale" Storyboard.TargetProperty="ScaleY" To="1.0" Duration="0:0:0.20">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="ListsMigrationCardTranslate" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.20">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                </Storyboard>
+                <Storyboard x:Name="HideListsMigrationStoryboard">
+                    <DoubleAnimation Storyboard.TargetName="ListsMigrationOverlay" Storyboard.TargetProperty="Opacity" To="0.0" Duration="0:0:0.15">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="ListsMigrationCardScale" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.15">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="ListsMigrationCardScale" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.15">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="ListsMigrationCardTranslate" Storyboard.TargetProperty="Y" To="12" Duration="0:0:0.15">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                </Storyboard>
+            </Grid.Resources>
+
+            <Border
+                x:Name="ListsMigrationCard"
+                MaxWidth="560"
+                MaxHeight="540"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Margin="48,24"
+                Background="{ThemeResource CardBackgroundBrush}"
+                BorderBrush="{ThemeResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource OverlayCornerRadius}"
+                Padding="22"
+                RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="ListsMigrationCardScale" ScaleX="0.96" ScaleY="0.96" />
+                        <TranslateTransform x:Name="ListsMigrationCardTranslate" Y="12" />
+                    </TransformGroup>
+                </Border.RenderTransform>
+
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                    <!-- Header -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock x:Name="ListsMigrationTitleText" Text="Обновление списков доменов и IP" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                            <TextBlock x:Name="ListsMigrationVersionText" Text="Версия обновлена" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1" Background="{ThemeResource StatusInfoBgBrush}" BorderBrush="{ThemeResource StatusInfoBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
+                            <TextBlock x:Name="ListsMigrationBadgeText" Text="СПИСКИ" FontSize="10.5" Foreground="{ThemeResource StatusInfoBrush}" FontWeight="SemiBold" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Summary & Differing Files -->
+                    <Border Grid.Row="1" Background="{ThemeResource ConsoleBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
+                        <StackPanel Spacing="10">
+                            <TextBlock x:Name="ListsMigrationSummaryText" TextWrapping="Wrap" FontSize="12.5" Foreground="{ThemeResource TextPrimaryBrush}" LineHeight="20" />
+                            <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto">
+                                <TextBlock x:Name="ListsMigrationFilesText" FontFamily="Consolas" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="20" IsTextSelectionEnabled="True" />
+                            </ScrollViewer>
+                            <TextBlock x:Name="ListsMigrationBackupNoteText" TextWrapping="Wrap" FontSize="11.5" Foreground="{ThemeResource TextMutedBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Actions -->
+                    <StackPanel Grid.Row="2" Spacing="8">
+                        <Button x:Name="KeepListsMigrationButton" Click="KeepListsMigration_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource PremiumAccentButtonStyle}" Height="36" HorizontalAlignment="Stretch" AutomationProperties.Name="Сохранить текущие списки">
+                            <TextBlock x:Name="KeepListsMigrationButtonText" Text="Сохранить мои списки" FontWeight="SemiBold" />
+                        </Button>
+
+                        <Button x:Name="UpdateSystemListsMigrationButton" Click="UpdateSystemListsMigration_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="34" HorizontalAlignment="Stretch" AutomationProperties.Name="Обновить системные списки, но сохранить пользовательские">
+                            <TextBlock x:Name="UpdateSystemListsMigrationButtonText" Text="Обновить системные, оставить мои (*-user.txt)" FontSize="12.5" />
+                        </Button>
+
+                        <Button x:Name="ReplaceAllListsMigrationButton" Click="ReplaceAllListsMigration_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="34" HorizontalAlignment="Stretch" AutomationProperties.Name="Заменить все списки новыми из обновления">
+                            <TextBlock x:Name="ReplaceAllListsMigrationButtonText" Text="Заменить все на новые из обновления" FontSize="12.5" />
+                        </Button>
+                    </StackPanel>
                 </Grid>
             </Border>
         </Grid>

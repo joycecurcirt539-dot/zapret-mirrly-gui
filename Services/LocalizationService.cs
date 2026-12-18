@@ -85,13 +85,13 @@ public static class LocalizationService
         ["Тестирование стратегий и системные проверки"] = "Strategy testing and system checks",
         ["Версия актуальна"] = "Up to date",
         ["Приложение актуально"] = "Application is up to date",
-        ["Установлена последняя версия Zapret Mirrly GUI (v2.1.2)."] = "You have the latest version of Zapret Mirrly GUI (v2.1.2).",
+        ["Установлена последняя версия Zapret Mirrly GUI (v2.1.3)."] = "You have the latest version of Zapret Mirrly GUI (v2.1.3).",
         ["Поддержать"] = "Support",
         ["Поддержка разработки и авторы компонентов"] = "Support development and component authors",
         ["Настройки"] = "Settings",
         ["Параметры приложения, фильтров и обновлений"] = "Application, filter, and update settings",
-        ["Что нового в v2.1.2"] = "What is new in v2.1.2",
-        ["Версия 2.1.2"] = "Version 2.1.2",
+        ["Что нового в v2.1.3"] = "What is new in v2.1.3",
+        ["Версия 2.1.3"] = "Version 2.1.3",
 
         // Tray Window
         ["Доступно обновление"] = "Update available",
@@ -320,8 +320,8 @@ public static class LocalizationService
         ["Сайт"] = "Website",
         ["Единый официальный портал всех проектов, релизов и документации экосистемы MirrlyDev."] = "Unified official portal for all projects, releases, and docs in the MirrlyDev ecosystem.",
         ["Автор: joycecurcirt539-dot"] = "Author: joycecurcirt539-dot",
-        ["Zapret Mirrly GUI v2.1.2 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine."] = "Zapret Mirrly GUI v2.1.2 — shell for winws2 (Flowseal v2.0) and mirrlyengine.",
-        ["Zapret Mirrly GUI v2.1.2  •  Flowseal zapret2 + mirrlyengine"] = "Zapret Mirrly GUI v2.1.2  •  Flowseal zapret2 + mirrlyengine",
+        ["Zapret Mirrly GUI v2.1.3 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine."] = "Zapret Mirrly GUI v2.1.3 — shell for winws2 (Flowseal v2.0) and mirrlyengine.",
+        ["Zapret Mirrly GUI v2.1.3  •  Flowseal zapret2 + mirrlyengine"] = "Zapret Mirrly GUI v2.1.3  •  Flowseal zapret2 + mirrlyengine",
 
         // SettingsPage — Global HotKeys
         ["ГОРЯЧИЕ КЛАВИШИ"] = "GLOBAL HOTKEYS",
@@ -380,7 +380,34 @@ public static class LocalizationService
         ["QR-код CloudTips для поддержки разработки"] = "CloudTips QR code for supporting development",
         ["Выбрать папку zapret"] = "Browse zapret folder",
         ["Выбрать папку lists"] = "Browse lists folder",
-        ["Выбрать папку для бэкапов"] = "Browse backup folder"
+        ["Выбрать папку для бэкапов"] = "Browse backup folder",
+
+        // Upgrade Lists Migration Modal
+        ["Выбор списков после обновления"] = "Choose lists after update",
+        ["Обновление списков доменов и IP"] = "Domain and IP lists update",
+        ["Версия обновлена"] = "Version updated",
+        ["СПИСКИ"] = "LISTS",
+        ["Сохранить мои списки"] = "Keep my current lists",
+        ["Обновить системные, оставить мои (*-user.txt)"] = "Update system lists, keep mine (*-user.txt)",
+        ["Заменить все на новые из обновления"] = "Replace all with lists from update",
+        ["Сохранить текущие списки"] = "Keep current lists",
+        ["Обновить системные списки, но сохранить пользовательские"] = "Update system lists while keeping user lists",
+        ["Заменить все списки новыми из обновления"] = "Replace all lists with new ones from update",
+
+        // Large-List Virtualized Editor (ListsPage)
+        ["Добавить"] = "Add",
+        ["Открыть файл"] = "Open file",
+        ["Добавить домен или IP/CIDR..."] = "Add domain or IP/CIDR...",
+        ["Добавить домен или IP в список"] = "Add domain or IP to list",
+        ["Открыть текущий файл во внешнем редакторе"] = "Open current file in external editor",
+        ["Перечитать списки с диска"] = "Reload lists from disk",
+        ["Виртуализированный список доменов и IP"] = "Virtualized domain and IP list",
+        ["Удалить запись"] = "Remove entry",
+        ["Загрузка большого списка"] = "Loading large list",
+        ["Первая страница"] = "First page",
+        ["Предыдущая страница"] = "Previous page",
+        ["Следующая страница"] = "Next page",
+        ["Последняя страница"] = "Last page"
     };
 
     public static void Initialize(string? configuredLanguage)

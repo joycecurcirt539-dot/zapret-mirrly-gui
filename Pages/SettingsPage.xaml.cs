@@ -619,6 +619,9 @@ public sealed partial class SettingsPage : Page
                 Directory.CreateDirectory(targetLists);
                 foreach (var f in Directory.GetFiles(backupLists))
                     File.Copy(f, Path.Combine(targetLists, Path.GetFileName(f)), true);
+                ListFileHelper.RepairAllListsInDirectory(targetLists);
+                _ = Task.Run(() => ZapretService.ApplyListChangesToActiveBypass());
+                AssetsExtractor.NotifyListsUpdatedExternally();
             }
 
             try { Directory.Delete(tempDir, true); } catch { }
@@ -735,6 +738,12 @@ public sealed partial class SettingsPage : Page
             if (YoutubeWsComboBox.SelectedItem is ComboBoxItem ytItem && ytItem.Tag is string ytMode)
                 PresetManager.SaveYoutubeWsMode(ytMode);
 
+            string prevIpsetStatus = PresetManager.GetIpsetStatus();
+            bool prevAutoHostlist = SettingsManager.Instance.AutoHostlist;
+            bool prevUseAutoPaths = SettingsManager.Instance.UseAutoPaths;
+            string prevZapretRoot = SettingsManager.Instance.CustomZapretRoot ?? "";
+            string prevListsPath = SettingsManager.Instance.CustomListsPath ?? "";
+
             string targetIpset = IpsetLoadedRadio.IsChecked == true ? "loaded"
                 : IpsetNoneRadio.IsChecked == true ? "none" : "any";
             PresetManager.SetIpsetMode(targetIpset);
@@ -802,6 +811,19 @@ public sealed partial class SettingsPage : Page
             RefreshLocalizedDynamicLabels();
 
             SettingsManager.Save();
+
+            bool pathsChanged = prevUseAutoPaths != SettingsManager.Instance.UseAutoPaths ||
+                                !string.Equals(prevZapretRoot, SettingsManager.Instance.CustomZapretRoot, StringComparison.OrdinalIgnoreCase) ||
+                                !string.Equals(prevListsPath, SettingsManager.Instance.CustomListsPath, StringComparison.OrdinalIgnoreCase);
+            bool ipsetChanged = !string.Equals(prevIpsetStatus, targetIpset, StringComparison.OrdinalIgnoreCase);
+            bool autoHostlistChanged = prevAutoHostlist != SettingsManager.Instance.AutoHostlist;
+
+            if (pathsChanged || ipsetChanged || autoHostlistChanged)
+            {
+                _ = Task.Run(() => ZapretService.ApplyListChangesToActiveBypass());
+                if (pathsChanged || ipsetChanged)
+                    AssetsExtractor.NotifyListsUpdatedExternally();
+            }
             if (hkResult != null && hkResult.Conflicts.Count > 0)
             {
                 AnimationHelper.ShowInlineBannerAsync(

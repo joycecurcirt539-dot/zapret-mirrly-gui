@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:local="using:ZapretMirrlyGUI.Pages"
     xmlns:services="using:ZapretMirrlyGUI.Services"
+    xmlns:vm="using:ZapretMirrlyGUI.ViewModels"
     mc:Ignorable="d"
     NavigationCacheMode="Required">
 
@@ -81,6 +82,9 @@
 
         <!-- Right Column: Editor Workspace -->
         <Grid Grid.Column="1" x:Name="ListsEditorGrid" RowSpacing="12">
+            <Grid.KeyboardAccelerators>
+                <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked" />
+            </Grid.KeyboardAccelerators>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -99,10 +103,15 @@
                              Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource MirrlyTextBoxStyle}"
                              Width="200"
+                             IsSpellCheckEnabled="False"
+                             IsTextPredictionEnabled="False"
                              PlaceholderText="Поиск домена или IP..."
                              AutomationProperties.Name="Поиск по списку" />
                     <Button x:Name="FindNextButton" Click="FindNextButton_Click" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Перейти к первому совпадению" AutomationProperties.Name="Перейти к первому совпадению">
                         <FontIcon Glyph="&#xE721;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
+                    <Button x:Name="ReloadListsButton" Command="{x:Bind ViewModel.ReloadListsCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Перечитать списки с диска" AutomationProperties.Name="Перечитать списки с диска">
+                        <FontIcon Glyph="&#xE72C;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
                     <Button x:Name="OpenListsDirButton" Command="{x:Bind ViewModel.OpenListsFolderCommand}" services:MotionBehavior.PressScale="True" Style="{StaticResource SecondaryActionButtonStyle}" Height="32" ToolTipService.ToolTip="Открыть папку lists" AutomationProperties.Name="Открыть папку lists">
                         <FontIcon Glyph="&#xE8B7;" FontSize="12.5" AutomationProperties.AccessibilityView="Raw" />
@@ -112,22 +121,193 @@
 
             <!-- Central Editor -->
             <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Background="{ThemeResource ConsoleBackgroundBrush}" BorderBrush="{ThemeResource ConsoleBorderBrush}" Padding="6">
-                <TextBox x:Name="ListEditorTextBox"
-                         Text="{x:Bind ViewModel.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AcceptsReturn="True"
-                         TextWrapping="NoWrap"
-                         FontFamily="Consolas"
-                         FontSize="12.5"
-                         Foreground="{ThemeResource ConsoleForegroundBrush}"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         AutomationProperties.Name="Редактор списка доменов и IP">
-                    <TextBox.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked" />
-                    </TextBox.KeyboardAccelerators>
-                </TextBox>
+                <Grid>
+                    <TextBox x:Name="ListEditorTextBox"
+                             Visibility="{x:Bind ViewModel.NormalEditorVisibility, Mode=OneWay}"
+                             Text="{x:Bind ViewModel.EditorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"
+                             IsSpellCheckEnabled="False"
+                             IsTextPredictionEnabled="False"
+                             VerticalAlignment="Stretch"
+                             HorizontalAlignment="Stretch"
+                             FontFamily="Consolas"
+                             FontSize="12.5"
+                             Foreground="{ThemeResource ConsoleForegroundBrush}"
+                             ScrollViewer.VerticalScrollMode="Enabled"
+                             ScrollViewer.HorizontalScrollMode="Enabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Visible"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             AutomationProperties.Name="Редактор списка доменов и IP" />
+
+                    <Grid x:Name="LargeListContainer"
+                          Visibility="{x:Bind ViewModel.LargeEditorVisibility, Mode=OneWay}"
+                          RowDefinitions="Auto,*,Auto">
+                        <Border Grid.Row="0" BorderBrush="{ThemeResource HairlineBorderBrush}" BorderThickness="0,0,0,1" Padding="6,4,6,8">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                <TextBox x:Name="QuickAddEntryTextBox"
+                                         Grid.Column="0"
+                                         Style="{StaticResource MirrlyTextBoxStyle}"
+                                         IsSpellCheckEnabled="False"
+                                         IsTextPredictionEnabled="False"
+                                         PlaceholderText="Добавить домен или IP/CIDR..."
+                                         KeyDown="QuickAddEntryTextBox_KeyDown"
+                                         AutomationProperties.Name="Добавить домен или IP в список" />
+                                <Button x:Name="QuickAddEntryButton"
+                                        Grid.Column="1"
+                                        Click="QuickAddEntryButton_Click"
+                                        services:MotionBehavior.PressScale="True"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="32">
+                                    <TextBlock Text="Добавить" />
+                                </Button>
+                                <Button x:Name="OpenActiveFileButton"
+                                        Grid.Column="2"
+                                        Command="{x:Bind ViewModel.OpenActiveFileExternalCommand}"
+                                        services:MotionBehavior.PressScale="True"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="32"
+                                        ToolTipService.ToolTip="Открыть текущий файл во внешнем редакторе">
+                                    <TextBlock Text="Открыть файл" />
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="1">
+                            <ListView x:Name="LargeListView"
+                                      ItemsSource="{x:Bind ViewModel.DisplayedLargeRows, Mode=OneWay}"
+                                      SelectionMode="Single"
+                                      IsItemClickEnabled="False"
+                                      ScrollViewer.VerticalScrollMode="Enabled"
+                                      ScrollViewer.VerticalScrollBarVisibility="Visible"
+                                      ScrollViewer.HorizontalScrollMode="Enabled"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                      AutomationProperties.Name="Виртуализированный список доменов и IP">
+                                <ListView.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <ItemsStackPanel CacheLength="1.5" />
+                                    </ItemsPanelTemplate>
+                                </ListView.ItemsPanel>
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="MinHeight" Value="26" />
+                                        <Setter Property="Padding" Value="6,0" />
+                                        <Setter Property="Margin" Value="0" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:LargeListRow">
+                                        <Grid ColumnDefinitions="68,*,Auto" ColumnSpacing="8" Height="26">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{x:Bind LineNumberText}"
+                                                       FontFamily="Consolas"
+                                                       FontSize="11"
+                                                       Foreground="{ThemeResource TextMutedBrush}"
+                                                       HorizontalTextAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{x:Bind Text}"
+                                                       FontFamily="Consolas"
+                                                       FontSize="12.5"
+                                                       Foreground="{ThemeResource ConsoleForegroundBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" />
+                                            <Button Grid.Column="2"
+                                                    Click="DeleteLargeListRow_Click"
+                                                    Tag="{x:Bind SourceIndex}"
+                                                    Width="24"
+                                                    Height="22"
+                                                    Padding="0"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    VerticalAlignment="Center"
+                                                    ToolTipService.ToolTip="Удалить запись"
+                                                    AutomationProperties.Name="Удалить запись">
+                                                <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{ThemeResource TextMutedBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+
+                            <ProgressRing Width="28"
+                                          Height="28"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          IsActive="{x:Bind ViewModel.IsLoadingLargeList, Mode=OneWay}"
+                                          Visibility="{x:Bind ViewModel.LargeListLoadingVisibility, Mode=OneWay}"
+                                          AutomationProperties.Name="Загрузка большого списка" />
+                        </Grid>
+
+                        <Border Grid.Row="2" BorderBrush="{ThemeResource HairlineBorderBrush}" BorderThickness="0,1,0,0" Padding="8,6,8,2">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <TextBlock Grid.Column="0"
+                                           Text="{x:Bind ViewModel.LargeListNotice, Mode=OneWay}"
+                                           Style="{StaticResource MirrlyTextSmallStyle}"
+                                           Foreground="{ThemeResource TextMutedBrush}"
+                                           VerticalAlignment="Center" />
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <Button x:Name="FirstLargePageBtn"
+                                            Command="{x:Bind ViewModel.FirstLargePageCommand}"
+                                            IsEnabled="{x:Bind ViewModel.CanGoPrevLargePage, Mode=OneWay}"
+                                            Style="{StaticResource SecondaryActionButtonStyle}"
+                                            Height="26"
+                                            MinHeight="26"
+                                            Padding="8,0"
+                                            ToolTipService.ToolTip="Первая страница"
+                                            AutomationProperties.Name="Первая страница">
+                                        <TextBlock Text="|&lt;" FontFamily="Consolas" FontSize="11" />
+                                    </Button>
+                                    <Button x:Name="PrevLargePageBtn"
+                                            Command="{x:Bind ViewModel.PrevLargePageCommand}"
+                                            IsEnabled="{x:Bind ViewModel.CanGoPrevLargePage, Mode=OneWay}"
+                                            Style="{StaticResource SecondaryActionButtonStyle}"
+                                            Height="26"
+                                            MinHeight="26"
+                                            Padding="8,0"
+                                            ToolTipService.ToolTip="Предыдущая страница"
+                                            AutomationProperties.Name="Предыдущая страница">
+                                        <TextBlock Text="&lt;" FontFamily="Consolas" FontSize="11" />
+                                    </Button>
+                                    <TextBlock x:Name="LargePageInfoText"
+                                               Text="{x:Bind ViewModel.LargePageInfo, Mode=OneWay}"
+                                               FontFamily="Consolas"
+                                               FontSize="11.5"
+                                               Foreground="{ThemeResource TextSecondaryBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="6,0"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                    <Button x:Name="NextLargePageBtn"
+                                            Command="{x:Bind ViewModel.NextLargePageCommand}"
+                                            IsEnabled="{x:Bind ViewModel.CanGoNextLargePage, Mode=OneWay}"
+                                            Style="{StaticResource SecondaryActionButtonStyle}"
+                                            Height="26"
+                                            MinHeight="26"
+                                            Padding="8,0"
+                                            ToolTipService.ToolTip="Следующая страница"
+                                            AutomationProperties.Name="Следующая страница">
+                                        <TextBlock Text="&gt;" FontFamily="Consolas" FontSize="11" />
+                                    </Button>
+                                    <Button x:Name="LastLargePageBtn"
+                                            Command="{x:Bind ViewModel.LastLargePageCommand}"
+                                            IsEnabled="{x:Bind ViewModel.CanGoNextLargePage, Mode=OneWay}"
+                                            Style="{StaticResource SecondaryActionButtonStyle}"
+                                            Height="26"
+                                            MinHeight="26"
+                                            Padding="8,0"
+                                            ToolTipService.ToolTip="Последняя страница"
+                                            AutomationProperties.Name="Последняя страница">
+                                        <TextBlock Text="&gt;|" FontFamily="Consolas" FontSize="11" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
             </Border>
 
             <!-- Footer Bar -->

@@ -32,23 +32,23 @@ public static class PresetManager
 
             var ipsetExc = Path.Combine(listsDir, "ipset-exclude.txt");
             if (!File.Exists(ipsetExc))
-                File.WriteAllText(ipsetExc, "203.0.113.113/32\r\n", Encoding.UTF8);
+                ListFileHelper.WriteNormalizedText(ipsetExc, "203.0.113.113/32");
 
             var listExc = Path.Combine(listsDir, "list-exclude.txt");
             if (!File.Exists(listExc))
-                File.WriteAllText(listExc, "domain.example.abc\r\n", Encoding.UTF8);
+                ListFileHelper.WriteNormalizedText(listExc, "domain.example.abc");
 
             var ipsetExcUser = Path.Combine(listsDir, "ipset-exclude-user.txt");
             if (!File.Exists(ipsetExcUser))
-                File.WriteAllText(ipsetExcUser, "203.0.113.113/32\r\n", Encoding.UTF8);
+                ListFileHelper.WriteNormalizedText(ipsetExcUser, "203.0.113.113/32");
 
             var listGenUser = Path.Combine(listsDir, "list-general-user.txt");
             if (!File.Exists(listGenUser))
-                File.WriteAllText(listGenUser, "# Never leave this file empty\r\ndomain.example.abc\r\n", Encoding.UTF8);
+                ListFileHelper.WriteNormalizedText(listGenUser, "# Never leave this file empty\ndomain.example.abc");
 
             var listExcUser = Path.Combine(listsDir, "list-exclude-user.txt");
             if (!File.Exists(listExcUser))
-                File.WriteAllText(listExcUser, "domain.example.abc\r\n", Encoding.UTF8);
+                ListFileHelper.WriteNormalizedText(listExcUser, "domain.example.abc");
 
             var root = ZapretService.FindZapretRoot();
             var serviceBatPath = Path.Combine(root, "service.bat");
@@ -274,13 +274,13 @@ public static class PresetManager
 
             if (targetMode == "none")
             {
-                File.WriteAllText(listFile, "203.0.113.113/32\r\n", Encoding.UTF8);
+                ListFileHelper.WriteNormalizedText(listFile, "203.0.113.113/32");
                 ServiceStagingManager.SyncListsIfServiceInstalled();
                 return true;
             }
             if (targetMode == "any")
             {
-                File.WriteAllText(listFile, "", Encoding.UTF8);
+                ListFileHelper.WriteNormalizedText(listFile, "");
                 ServiceStagingManager.SyncListsIfServiceInstalled();
                 return true;
             }
@@ -289,6 +289,7 @@ public static class PresetManager
                 if (File.Exists(backupFile))
                 {
                     File.Copy(backupFile, listFile, overwrite: true);
+                    ListFileHelper.RepairFileIfCorrupted(listFile);
                     ServiceStagingManager.SyncListsIfServiceInstalled();
                     return true;
                 }

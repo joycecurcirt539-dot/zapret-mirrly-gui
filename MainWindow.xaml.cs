@@ -19,6 +19,8 @@ public sealed partial class MainWindow : Window
     private bool _isPaneExpandedByLogo;
     private string _currentTag = "dashboard";
     private string _lastChangelogMarkdown = "";
+    private PendingListsMigrationInfo? _pendingMigrationInfo;
+    private bool _isApplyingMigration = false;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT
@@ -127,10 +129,22 @@ public sealed partial class MainWindow : Window
             UpdateNotificationOverlay.Visibility = Visibility.Collapsed;
         };
 
+        HideListsMigrationStoryboard.Completed += (s, e) =>
+        {
+            ListsMigrationOverlay.Visibility = Visibility.Collapsed;
+            RootNavigationView.IsEnabled = true;
+        };
+
         DispatcherQueue.TryEnqueue(async () =>
         {
+            var pendingMigration = AssetsExtractor.GetPendingListsMigration();
+            if (pendingMigration != null)
+            {
+                ShowListsMigrationModal(pendingMigration);
+            }
+
             await CheckForGUIUpdatesOnStartupAsync();
-            if (SettingsManager.Instance.AutoUpdateDatabase)
+            if (SettingsManager.Instance.AutoUpdateDatabase && pendingMigration == null)
             {
                 await Task.Run(async () =>
                 {
@@ -548,6 +562,10 @@ public sealed partial class MainWindow : Window
         if (RootFrame.Content is DependencyObject page)
             LocalizationService.ApplyToTree(page);
 
+        LocalizationService.ApplyToTree(ListsMigrationOverlay);
+        if (ListsMigrationOverlay.Visibility == Visibility.Visible && _pendingMigrationInfo != null)
+            PopulateListsMigrationTexts(_pendingMigrationInfo);
+
         if (AppUpdateService.LastCheckResult != null)
         {
             UpdateSidebarStatus(AppUpdateService.LastCheckResult);
@@ -669,28 +687,26 @@ public sealed partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(changelog))
         {
             changelog = LocalizationService.T(
-                @"### Zapret Mirrly GUI v2.1.2
+                @"### Zapret Mirrly GUI v2.1.3
 
-Изменения по сравнению с v2.1.1:
-• **Безопасность установщика и деинсталлятора (`ZapretMirrlyGUI-Setup.exe`)**:
-  - Заблокирована установка и удаление напрямую в защищённых каталогах Windows, профиле пользователя и папках `Downloads`, `Desktop`, `Documents` (`SHGetKnownFolderPath`), а также в их родительских каталогах и точках повторного анализа (`ReparsePoint`); диалог обзора автоматически добавляет `\Zapret Mirrly GUI`.
-  - Внедрён пофайловый манифест `.zapret-mirrly-install-manifest.txt` и чтение встроенного `payload.zip`: деинсталлятор больше не использует рекурсивное удаление `rmdir /s /q` и удаляет только собственные файлы программы и пустые подкаталоги.
-• **Совместимость с Unigram UWP и Dual-Stack IPv6**:
-  - Обновлена библиотека `mirrlyengine.dll` с поддержкой локального слушателя `[::1]` IPv6.
-  - Добавлен автоматический `LoopbackExempt` (`FirewallAPI.dll`) для пакетов Unigram при установке, запуске TG WS Proxy и через автоисправление в системной диагностике.
-• **Инклюзивная доступность интерфейса**:
-  - Добавлены `AccessibilityService`, имена `AutomationProperties.Name`, живые регионы, навигация по `Tab`/`Escape` с восстановлением фокуса и поддержка отключения системных анимаций (`UISettings.AnimationsEnabled`).",
-                @"### Zapret Mirrly GUI v2.1.2
+Изменения по сравнению с v2.1.2:
+• **Сохранение и живое применение списков (`ListFileHelper`, `ListsViewModel`)**:
+  - Устранена запись одиночного символа `\r` из редактора WinUI 3 без `\n` и удалена запись UTF-8 BOM (`EF BB BF`), из-за которых `winws2.exe` склеивал строки и пропускал правила.
+  - Сохраняются все изменённые списки сразу с автоматическим перезапуском активного процесса `winws2.exe` или службы Windows `zapret` и честным отображением ошибок записи.
+• **Выбор миграции списков при обновлении (`AssetsExtractor`, `ListsMigrationOverlay`)**:
+  - Обнаружение перехода версии больше не затирает существующие списки при первом запуске и предлагает 3 варианта: сохранить текущие, обновить только системные (с сохранением `*-user.txt`) или заменить все, с автобэкапом в `LocalAppData\ZapretMirrlyGUI\backups\`.
+• **Виртуализированный редактор больших списков (`ListsPage`, до 1 000 000+ строк)**:
+  - Списки от 1 500 строк / 100 КБ (включая `ipset-all.txt` и пользовательские базы на 1 000 000 доменов) подгружаются лениво и потоково в фоне, а в UI отображаются страницами по 500 строк в виртуализированном `ListView` с быстрым добавлением/удалением, фоновым поиском и потоковой записью без аллокаций в LOH.",
+                @"### Zapret Mirrly GUI v2.1.3
 
-Changes since v2.1.1:
-• **Installer and uninstaller path safety (`ZapretMirrlyGUI-Setup.exe`)**:
-  - Blocked direct install/uninstall inside Windows system directories, user profile roots, and known folders (`Downloads`, `Desktop`, `Documents` via `SHGetKnownFolderPath`), their ancestor folders, and reparse points; Browse automatically appends `\Zapret Mirrly GUI`.
-  - Added `.zapret-mirrly-install-manifest.txt` and embedded `payload.zip` ownership checks: uninstall no longer runs `rmdir /s /q` and deletes only owned files and empty subdirectories.
-• **Unigram UWP compatibility and Dual-Stack IPv6**:
-  - Updated `mirrlyengine.dll` with Dual-Stack `[::1]` IPv6 listener support.
-  - Added automatic `LoopbackExempt` (`FirewallAPI.dll`) provisioning for Unigram packages during setup, TG WS Proxy startup, and diagnostics auto-fix.
-• **Inclusive accessibility improvements**:
-  - Added `AccessibilityService`, `AutomationProperties.Name` labels, live regions, `Tab`/`Escape` keyboard focus management, and reduced-motion support (`UISettings.AnimationsEnabled`).");
+Changes since v2.1.2:
+• **Reliable list saving and live apply (`ListFileHelper`, `ListsViewModel`)**:
+  - Fixed WinUI 3 `TextBox` CR-only (`\r`) newlines and removed UTF-8 BOM (`EF BB BF`) writes that broke `winws2.exe` line parsing.
+  - Saves all modified lists at once, restarts the active `winws2.exe` process or `zapret` Windows service automatically, and reports save/apply errors accurately.
+• **Upgrade list migration choice (`AssetsExtractor`, `ListsMigrationOverlay`)**:
+  - Detects version upgrades without overwriting existing lists on startup and lets you choose to keep your lists, update system lists while keeping `*-user.txt`, or replace all with automatic backup in `LocalAppData\ZapretMirrlyGUI\backups\`.
+• **Paged virtualized large-list mode (`ListsPage`, up to 1,000,000+ lines)**:
+  - Lists over 1,500 lines / 100 KB (including `ipset-all.txt` and 1M-domain files) load lazily via streaming I/O and render in 500-row virtualized pages with quick add/delete, background search, and zero-LOH streaming writes.");
         }
 
         ShowVersionModal(
@@ -809,6 +825,186 @@ Changes since v2.1.1:
     }
 
     private void CloseUpdateOverlay_Click(object sender, RoutedEventArgs e) => HideUpdateModal();
+
+    // ── Upgrade Lists Migration Modal ────────────────────────────────────────
+
+    private void ShowListsMigrationModal(PendingListsMigrationInfo info)
+    {
+        _pendingMigrationInfo = info;
+        LocalizationService.ApplyToTree(ListsMigrationOverlay);
+        PopulateListsMigrationTexts(info);
+
+        KeepListsMigrationButton.IsEnabled = true;
+        UpdateSystemListsMigrationButton.IsEnabled = true;
+        ReplaceAllListsMigrationButton.IsEnabled = true;
+
+        RootNavigationView.IsEnabled = false;
+        ListsMigrationOverlay.Visibility = Visibility.Visible;
+
+        if (AccessibilityService.AreAnimationsEnabled())
+        {
+            ShowListsMigrationStoryboard.Begin();
+        }
+        else
+        {
+            ListsMigrationOverlay.Opacity = 1.0;
+            ListsMigrationCardScale.ScaleX = 1.0;
+            ListsMigrationCardScale.ScaleY = 1.0;
+            ListsMigrationCardTranslate.Y = 0;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            KeepListsMigrationButton?.Focus(FocusState.Programmatic);
+        });
+    }
+
+    private void PopulateListsMigrationTexts(PendingListsMigrationInfo info)
+    {
+        string fromLabel = string.Equals(info.PreviousVersion, "previous", StringComparison.OrdinalIgnoreCase)
+            ? LocalizationService.T("предыдущей версии", "previous version")
+            : $"v{info.PreviousVersion}";
+
+        ListsMigrationTitleText.Text = LocalizationService.T(
+            "Обнаружено обновление программы",
+            "Application update detected");
+        ListsMigrationVersionText.Text = LocalizationService.T(
+            $"Переход с {fromLabel} на v{info.CurrentVersion}",
+            $"Upgraded from {fromLabel} to v{info.CurrentVersion}");
+        ListsMigrationBadgeText.Text = LocalizationService.T("СПИСКИ", "LISTS");
+
+        ListsMigrationSummaryText.Text = LocalizationService.T(
+            "Ваши текущие файлы списков отличаются от файлов из новой версии. Выберите, как поступить со списками доменов и IP:",
+            "Your current list files differ from the ones bundled with this update. Choose how to handle domain and IP lists:");
+
+        var lines = new System.Collections.Generic.List<string>();
+        if (info.DifferingSystemLists.Count > 0)
+        {
+            lines.Add(LocalizationService.T(
+                $"Системные списки с отличиями ({info.DifferingSystemLists.Count}): {string.Join(", ", info.DifferingSystemLists)}",
+                $"System lists with changes ({info.DifferingSystemLists.Count}): {string.Join(", ", info.DifferingSystemLists)}"));
+        }
+        if (info.ExistingUserLists.Count > 0)
+        {
+            lines.Add(LocalizationService.T(
+                $"Пользовательские списки ({info.ExistingUserLists.Count}): {string.Join(", ", info.ExistingUserLists)}",
+                $"User lists ({info.ExistingUserLists.Count}): {string.Join(", ", info.ExistingUserLists)}"));
+        }
+        if (lines.Count == 0)
+        {
+            lines.Add(info.TargetListsDirectory);
+        }
+        ListsMigrationFilesText.Text = string.Join(Environment.NewLine, lines);
+
+        ListsMigrationBackupNoteText.Text = LocalizationService.T(
+            "Перед обновлением или заменой предыдущие списки автоматически сохраняются в LocalAppData\\ZapretMirrlyGUI\\backups.",
+            "Before updating or replacing, existing lists are backed up automatically to LocalAppData\\ZapretMirrlyGUI\\backups.");
+
+        KeepListsMigrationButtonText.Text = LocalizationService.T(
+            "Сохранить мои списки (рекомендуется)",
+            "Keep my current lists (recommended)");
+        UpdateSystemListsMigrationButtonText.Text = LocalizationService.T(
+            "Обновить системные, оставить мои (*-user.txt)",
+            "Update system lists, keep mine (*-user.txt)");
+        ReplaceAllListsMigrationButtonText.Text = LocalizationService.T(
+            "Заменить все на новые из обновления",
+            "Replace all with lists from update");
+    }
+
+    private void HideListsMigrationModal()
+    {
+        if (AccessibilityService.AreAnimationsEnabled())
+        {
+            HideListsMigrationStoryboard.Begin();
+        }
+        else
+        {
+            ListsMigrationOverlay.Opacity = 0.0;
+            ListsMigrationOverlay.Visibility = Visibility.Collapsed;
+            RootNavigationView.IsEnabled = true;
+        }
+    }
+
+    private void ListsMigrationOverlay_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape &&
+            ListsMigrationOverlay.Visibility == Visibility.Visible &&
+            !_isApplyingMigration)
+        {
+            e.Handled = true;
+            _ = ExecuteListsMigrationAsync(ListsMigrationAction.KeepAllExisting);
+        }
+    }
+
+    private void KeepListsMigration_Click(object sender, RoutedEventArgs e) =>
+        _ = ExecuteListsMigrationAsync(ListsMigrationAction.KeepAllExisting);
+
+    private void UpdateSystemListsMigration_Click(object sender, RoutedEventArgs e) =>
+        _ = ExecuteListsMigrationAsync(ListsMigrationAction.UpdateSystemKeepUser);
+
+    private void ReplaceAllListsMigration_Click(object sender, RoutedEventArgs e) =>
+        _ = ExecuteListsMigrationAsync(ListsMigrationAction.ReplaceAllWithNew);
+
+    private async Task ExecuteListsMigrationAsync(ListsMigrationAction action)
+    {
+        if (_isApplyingMigration) return;
+        _isApplyingMigration = true;
+
+        KeepListsMigrationButton.IsEnabled = false;
+        UpdateSystemListsMigrationButton.IsEnabled = false;
+        ReplaceAllListsMigrationButton.IsEnabled = false;
+
+        string? backupPath = null;
+        string? error = null;
+        bool ok = false;
+
+        try
+        {
+            ok = await Task.Run(() => AssetsExtractor.ApplyListsMigration(action, out backupPath, out error));
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            ok = false;
+        }
+        finally
+        {
+            _pendingMigrationInfo = null;
+            _isApplyingMigration = false;
+            HideListsMigrationModal();
+        }
+
+        if (RootFrame.Content is ListsPage listsPage)
+        {
+            listsPage.ReloadListsAfterMigration();
+        }
+
+        if (ok)
+        {
+            string doneMsg = action switch
+            {
+                ListsMigrationAction.KeepAllExisting => LocalizationService.T("Текущие списки сохранены", "Current lists preserved"),
+                ListsMigrationAction.UpdateSystemKeepUser => LocalizationService.T("Системные списки обновлены, пользовательские сохранены", "System lists updated, user lists preserved"),
+                _ => LocalizationService.T("Списки заменены на новые из обновления", "Lists replaced with update defaults")
+            };
+            AccessibilityService.Announce(RootNavigationView, doneMsg);
+        }
+        else if (!string.IsNullOrWhiteSpace(error))
+        {
+            try
+            {
+                var errDialog = new ContentDialog
+                {
+                    Title = LocalizationService.T("Ошибка применения списков", "Failed to apply lists"),
+                    Content = error,
+                    CloseButtonText = LocalizationService.T("Закрыть", "Close"),
+                    XamlRoot = RootGrid.XamlRoot
+                };
+                await errDialog.ShowAsync();
+            }
+            catch { }
+        }
+    }
 
     private void PopulateRichTextBlockWithMarkdown(RichTextBlock rtb, string markdown)
     {

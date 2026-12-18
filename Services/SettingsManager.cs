@@ -90,6 +90,8 @@ public class AppSettings
 
     // Version tracking
     public string LastSeenVersion { get; set; } = "";
+    public string PendingListsMigrationFromVersion { get; set; } = "";
+    public string PendingListsMigrationToVersion { get; set; } = "";
 }
 
 public static class SettingsManager

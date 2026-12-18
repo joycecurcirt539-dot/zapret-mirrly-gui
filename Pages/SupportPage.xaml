@@ -224,7 +224,7 @@
                                             <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/joycecurcirt539-dot" Padding="0" />
                                         </StackPanel>
                                     </Grid>
-                                    <TextBlock Text="Zapret Mirrly GUI v2.1.2 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <TextBlock Text="Zapret Mirrly GUI v2.1.3 — оболочка для winws2 (Flowseal v2.0) и mirrlyengine." Style="{StaticResource MirrlyTextSmallStyle}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -234,7 +234,7 @@
 
             <!-- Compact Footer -->
             <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}" Padding="14,10">
-                <TextBlock Text="Zapret Mirrly GUI v2.1.2  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
+                <TextBlock Text="Zapret Mirrly GUI v2.1.3  •  Flowseal zapret2 + mirrlyengine" Style="{StaticResource MirrlyTextSmallStyle}" HorizontalAlignment="Center" />
             </Border>
         </Grid>
     </ScrollViewer>
